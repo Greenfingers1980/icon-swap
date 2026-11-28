@@ -1,0 +1,225 @@
+package uk.jlewis.iconswap;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RadialGradient;
+import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
+
+/** The black-and-gold Art Deco look: fonts, colours, the dock, and gold icons. */
+final class Deco {
+    static final int GOLD = Color.parseColor("#D4AF5F");
+    static final int GOLD_LIGHT = Color.parseColor("#F3DDA4");
+    static final int GOLD_DARK = Color.parseColor("#94722E");
+    static final int ENAMEL = Color.parseColor("#141117");
+    static final int NIGHT = Color.parseColor("#13224A");
+
+    private static Typeface limelight, poiret, josefin;
+
+    private Deco() {}
+
+    /** Bold Art Deco display face (titles, BHI). */
+    static Typeface display(Context c) {
+        if (limelight == null) limelight = load(c, "fonts/limelight.ttf", null);
+        return limelight;
+    }
+
+    /** Slender 1920s face (clock numerals, date). */
+    static Typeface slender(Context c) {
+        if (poiret == null) poiret = load(c, "fonts/poiret_one.ttf", null);
+        return poiret;
+    }
+
+    /** Readable period sans (app names, buttons). */
+    static Typeface text(Context c) {
+        if (josefin == null) josefin = load(c, "fonts/josefin_sans.ttf", "'wght' 600");
+        return josefin;
+    }
+
+    private static Typeface load(Context c, String path, String variation) {
+        try {
+            Typeface.Builder b = new Typeface.Builder(c.getAssets(), path);
+            if (variation != null) b.setFontVariationSettings(variation);
+            Typeface t = b.build();
+            return t != null ? t : Typeface.DEFAULT;
+        } catch (Exception e) {
+            return Typeface.DEFAULT;
+        }
+    }
+
+    static Shader goldShader(float x0, float y0, float x1, float y1) {
+        return new LinearGradient(x0, y0, x1, y1,
+                new int[]{GOLD_LIGHT, GOLD, GOLD_DARK, GOLD},
+                new float[]{0f, 0.38f, 0.75f, 1f}, Shader.TileMode.CLAMP);
+    }
+
+    /** Gold-trimmed dark glass for the bottom row. */
+    static Drawable dock(Context c) {
+        GradientDrawable glass = new GradientDrawable();
+        glass.setColor(Color.argb(185, 16, 13, 20));
+        glass.setCornerRadius(Ui.dp(c, 30));
+        glass.setStroke(Math.max(2, Ui.dp(c, 2)), GOLD);
+        GradientDrawable inner = new GradientDrawable();
+        inner.setColor(Color.TRANSPARENT);
+        inner.setCornerRadius(Ui.dp(c, 25));
+        inner.setStroke(Math.max(1, Ui.dp(c, 1)), Color.argb(130, 212, 175, 95));
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{glass, inner});
+        int in = Ui.dp(c, 5);
+        ld.setLayerInset(1, in, in, in, in);
+        return ld;
+    }
+
+    // ------------------------------------------------------------ gold icons
+
+    /** Black enamel disc, gold rings and sunburst — the base of every gold icon. */
+    static void drawMedallion(Canvas cv, int s) {
+        float cx = s / 2f, r = s / 2f - 1;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new RadialGradient(cx, cx * 0.85f, r, Color.parseColor("#2A2530"), Color.parseColor("#09080B"), Shader.TileMode.CLAMP));
+        cv.drawCircle(cx, cx, r, p);
+
+        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setShader(goldShader(0, 0, s, s));
+        float w = s * 0.05f;
+        ring.setStrokeWidth(w);
+        cv.drawCircle(cx, cx, r - w / 2f, ring);
+
+        // sunburst rays between the outer and inner ring
+        Paint ray = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ray.setColor(GOLD);
+        ray.setAlpha(110);
+        ray.setStrokeWidth(Math.max(1f, s * 0.006f));
+        float r1 = r * 0.80f, r2 = r - w * 1.2f;
+        for (int i = 0; i < 48; i++) {
+            double a = Math.PI * 2 * i / 48;
+            float c = (float) Math.cos(a), sn = (float) Math.sin(a);
+            cv.drawLine(cx + c * r1, cx + sn * r1, cx + c * r2, cx + sn * r2, ray);
+        }
+        ring.setStrokeWidth(Math.max(1.5f, s * 0.014f));
+        cv.drawCircle(cx, cx, r * 0.78f, ring);
+        // four deco studs
+        Paint stud = new Paint(Paint.ANTI_ALIAS_FLAG);
+        stud.setShader(goldShader(0, 0, s, s));
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 2 * i - Math.PI / 2;
+            cv.drawCircle(cx + (float) Math.cos(a) * (r - w / 2f), cx + (float) Math.sin(a) * (r - w / 2f), w * 0.42f, stud);
+        }
+    }
+
+    /** Turns any app icon into a black-and-gold medallion. */
+    static Bitmap goldIcon(Drawable src, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+
+        Drawable glyph = null;
+        if (src instanceof AdaptiveIconDrawable) {
+            AdaptiveIconDrawable a = (AdaptiveIconDrawable) src;
+            if (Build.VERSION.SDK_INT >= 33 && a.getMonochrome() != null) glyph = a.getMonochrome();
+            else if (a.getForeground() != null) glyph = a.getForeground();
+        }
+
+        Bitmap mask = null;
+        if (glyph != null) {
+            // an adaptive layer is 108 units with the logo in the middle; scale so the logo fills ~45%
+            int layer = Math.round(s * 0.88f);
+            int off = (s - layer) / 2;
+            mask = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            Canvas mc = new Canvas(mask);
+            glyph.setBounds(off, off, off + layer, off + layer);
+            glyph.draw(mc);
+            if (coverage(mask, s) > 0.55f) mask = null; // full-bleed artwork, not a logo
+        }
+
+        if (mask != null) {
+            Bitmap gold = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            Canvas gc = new Canvas(gold);
+            gc.drawBitmap(mask, 0, 0, null);
+            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fill.setShader(goldShader(s * 0.25f, s * 0.2f, s * 0.75f, s * 0.8f));
+            fill.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+            gc.drawRect(0, 0, s, s, fill);
+            Paint shadow = new Paint(Paint.FILTER_BITMAP_FLAG);
+            shadow.setAlpha(140);
+            shadow.setColorFilter(new android.graphics.PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN));
+            cv.drawBitmap(mask, 0, s * 0.012f, shadow);
+            cv.drawBitmap(gold, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+        } else {
+            // gild the whole icon in a round window
+            float cx = s / 2f, rr = s * 0.30f;
+            int save = cv.save();
+            Path clip = new Path();
+            clip.addCircle(cx, cx, rr, Path.Direction.CW);
+            cv.clipPath(clip);
+            Bitmap ic = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            Canvas ic2 = new Canvas(ic);
+            src.setBounds(new Rect(Math.round(cx - rr), Math.round(cx - rr), Math.round(cx + rr), Math.round(cx + rr)));
+            src.draw(ic2);
+            ColorMatrix gray = new ColorMatrix();
+            gray.setSaturation(0f);
+            ColorMatrix tint = new ColorMatrix(new float[]{
+                    1.05f, 0, 0, 0, 20,
+                    0, 0.85f, 0, 0, 8,
+                    0, 0, 0.45f, 0, 0,
+                    0, 0, 0, 1, 0});
+            gray.postConcat(tint);
+            Paint gp = new Paint(Paint.FILTER_BITMAP_FLAG);
+            gp.setColorFilter(new ColorMatrixColorFilter(gray));
+            cv.drawBitmap(ic, 0, 0, gp);
+            cv.restoreToCount(save);
+        }
+        return out;
+    }
+
+    private static float coverage(Bitmap b, int s) {
+        int step = Math.max(1, s / 48), hit = 0, n = 0;
+        int lo = Math.round(s * 0.22f), hi = Math.round(s * 0.78f);
+        for (int y = lo; y < hi; y += step)
+            for (int x = lo; x < hi; x += step) {
+                n++;
+                if (Color.alpha(b.getPixel(x, y)) > 200) hit++;
+            }
+        return n == 0 ? 0 : (float) hit / n;
+    }
+
+    /** The BHI study icon: gold "BHI" on an enamel medallion. */
+    static Bitmap bhiIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setTypeface(display(c));
+        t.setTextAlign(Paint.Align.CENTER);
+        t.setTextSize(s * 0.22f);
+        t.setShader(goldShader(s * 0.25f, s * 0.35f, s * 0.75f, s * 0.6f));
+        cv.drawText("BHI", s / 2f, s * 0.53f, t);
+        Paint u = new Paint(Paint.ANTI_ALIAS_FLAG);
+        u.setTypeface(slender(c));
+        u.setTextAlign(Paint.Align.CENTER);
+        u.setTextSize(s * 0.085f);
+        u.setColor(GOLD);
+        u.setLetterSpacing(0.15f);
+        cv.drawText("STUDY", s / 2f, s * 0.665f, u);
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setColor(GOLD);
+        line.setStrokeWidth(Math.max(1f, s * 0.007f));
+        cv.drawLine(s * 0.33f, s * 0.585f, s * 0.67f, s * 0.585f, line);
+        return out;
+    }
+}

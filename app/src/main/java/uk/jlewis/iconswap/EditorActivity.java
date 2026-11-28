@@ -356,6 +356,7 @@ public class EditorActivity extends Activity {
 
     private void useInLauncher() {
         if (HomeStore.saveIcon(this, pkg, render())) {
+            HomeStore.markOwn(this, pkg);
             String label = name.getText().toString().trim();
             if (!label.isEmpty() && !label.equals(appLabel)) HomeStore.setLabel(this, pkg, label);
             setResult(RESULT_OK);
@@ -389,8 +390,7 @@ public class EditorActivity extends Activity {
     }
 
     private Drawable loadIcon(String p) {
-        try { return getPackageManager().getApplicationIcon(p); }
-        catch (PackageManager.NameNotFoundException e) { return getPackageManager().getDefaultActivityIcon(); }
+        return HomeStore.originalIcon(this, p);
     }
 
     private static Bitmap drawableToBitmap(Drawable d) {

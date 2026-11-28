@@ -31,3 +31,12 @@ your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an A
 - Press and hold any app for **Change icon**, **Rename**, move, remove or App info.
 - Custom icons show full size everywhere, with no badge.
 - To go back to your old home screen, choose it again in the same Settings menu.
+
+### Art Deco edition
+
+- **Moon-phase watch dial** clock (Breguet hands, IIII, date at 3, tonight's moon at 6). Tap for alarms.
+- **Art Deco lettering** (Limelight, Poiret One and Josefin Sans, all under the SIL Open Font Licence).
+- **Gold-trimmed dark glass** bottom row.
+- **One-tap gold restyle:** press and hold an empty part of the home screen → *Gold restyle all apps*.
+  Icons you made yourself are kept; *Remove the gold restyle* undoes it.
+- **BHI study** icon and the line under the clock: shows your lesson and session and opens your lessons.

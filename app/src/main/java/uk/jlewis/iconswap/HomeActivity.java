@@ -46,6 +46,7 @@ public class HomeActivity extends Activity {
     private static final int COLS = 4;
 
     private FrameLayout root;
+    private LinearLayout top;
     private LinearLayout grid, dock, drawer;
     private EditText search;
     private DrawerAdapter drawerAdapter;
@@ -92,6 +93,11 @@ public class HomeActivity extends Activity {
         f.addDataScheme("package");
         registerReceiver(pkgChanged, f);
 
+        android.content.SharedPreferences hp = getSharedPreferences("home", MODE_PRIVATE);
+        if (!hp.getBoolean("bhi_added", false)) {
+            HomeStore.add(this, "home", HomeStore.BHI);
+            hp.edit().putBoolean("bhi_added", true).apply();
+        }
         loadAllApps();
     }
 
@@ -110,27 +116,18 @@ public class HomeActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout top = new LinearLayout(this);
+        top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
-        top.setPadding(dp(24), dp(28), dp(24), dp(16));
-        TextClock clock = new TextClock(this);
-        clock.setFormat24Hour("HH:mm");
-        clock.setFormat12Hour("h:mm");
-        clock.setTextSize(56);
-        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        shadow(clock);
-        top.addView(clock);
-        TextClock date = new TextClock(this);
-        date.setFormat24Hour("EEEE d MMMM");
-        date.setFormat12Hour("EEEE d MMMM");
-        date.setTextSize(17);
-        shadow(date);
-        top.addView(date);
+        top.setGravity(Gravity.CENTER_HORIZONTAL);
+        top.setPadding(dp(24), dp(18), dp(24), dp(10));
+        top.setOnLongClickListener(v -> { settings(); return true; });
         col.addView(top);
 
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
+        sv.setFillViewport(true);
         grid = new LinearLayout(this);
+        grid.setOnLongClickListener(v -> { settings(); return true; });
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setPadding(dp(8), 0, dp(8), dp(8));
         sv.addView(grid);
@@ -139,7 +136,8 @@ public class HomeActivity extends Activity {
         TextView handle = new TextView(this);
         handle.setText("︿  All apps");
         handle.setGravity(Gravity.CENTER);
-        handle.setTextSize(14);
+        handle.setTextSize(15);
+        handle.setTypeface(Deco.text(this));
         handle.setMinHeight(dp(40));
         shadow(handle);
         handle.setOnClickListener(v -> openDrawer());
@@ -152,7 +150,7 @@ public class HomeActivity extends Activity {
         dock.setPadding(dp(8), dp(8), dp(8), dp(8));
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, dp(84));
         dlp.setMargins(dp(12), 0, dp(12), dp(10));
-        dock.setBackground(Ui.box(this, Color.argb(70, 255, 255, 255), 0, 28));
+        dock.setBackground(Deco.dock(this));
         dock.setOnTouchListener((v, e) -> swipe.onTouchEvent(e));
         col.addView(dock, dlp);
 
@@ -160,7 +158,63 @@ public class HomeActivity extends Activity {
         return col;
     }
 
+    private void buildTop() {
+        top.removeAllViews();
+        boolean dial = !"digital".equals(getSharedPreferences("home", MODE_PRIVATE).getString("clock", "dial"));
+        View clock;
+        if (dial) {
+            DialClock d = new DialClock(this);
+            int size = Math.min(dp(230), Math.round(getResources().getDisplayMetrics().widthPixels * 0.6f));
+            top.addView(d, new LinearLayout.LayoutParams(size, size));
+            clock = d;
+        } else {
+            TextClock t = new TextClock(this);
+            t.setFormat24Hour("HH:mm");
+            t.setFormat12Hour("h:mm");
+            t.setTextSize(78);
+            t.setTypeface(Deco.slender(this));
+            t.setGravity(Gravity.CENTER);
+            shadow(t);
+            top.addView(t);
+            clock = t;
+        }
+        clock.setOnClickListener(v -> {
+            try { startActivity(new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception ignored) {}
+        });
+        clock.setOnLongClickListener(v -> { settings(); return true; });
+
+        TextClock date = new TextClock(this);
+        date.setFormat24Hour("EEEE d MMMM");
+        date.setFormat12Hour("EEEE d MMMM");
+        date.setTextSize(22);
+        date.setTypeface(Deco.slender(this));
+        date.setGravity(Gravity.CENTER);
+        date.setPadding(0, dp(dial ? 10 : 0), 0, 0);
+        shadow(date);
+        top.addView(date);
+
+        if (getSharedPreferences("home", MODE_PRIVATE).getBoolean("bhi_line", true)) {
+            String last = BhiActivity.lastStudied(this);
+            TextView g = new TextView(this);
+            g.setText("BHI  ·  Lesson " + BhiActivity.lesson(this) + "  ·  Session " + BhiActivity.session(this)
+                    + (last == null ? "" : "  ·  studied " + last));
+            g.setTextSize(14);
+            g.setTypeface(Deco.text(this));
+            g.setGravity(Gravity.CENTER);
+            g.setMinHeight(dp(40));
+            g.setPadding(dp(14), dp(6), dp(14), dp(6));
+            shadow(g);
+            g.setTextColor(Deco.GOLD_LIGHT);
+            g.setOnClickListener(v -> HomeStore.launch(this, HomeStore.BHI));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.topMargin = dp(4);
+            top.addView(g, lp);
+        }
+    }
+
     private void refresh() {
+        buildTop();
         List<String> home = HomeStore.home(this), dk = HomeStore.dock(this);
         grid.removeAllViews();
         List<String> shown = new ArrayList<>();
@@ -213,7 +267,8 @@ public class HomeActivity extends Activity {
         if (withLabel) {
             TextView t = new TextView(this);
             t.setText(label);
-            t.setTextSize(12.5f);
+            t.setTextSize(13f);
+            t.setTypeface(Deco.text(this));
             t.setSingleLine(true);
             t.setPadding(dp(4), dp(5), dp(4), 0);
             t.setGravity(Gravity.CENTER);
@@ -247,7 +302,7 @@ public class HomeActivity extends Activity {
             if (where.equals("dock") && !inHome) m.getMenu().add(0, 4, 0, "Move to home screen");
             m.getMenu().add(0, 8, 0, "Remove from here");
         }
-        m.getMenu().add(0, 9, 0, "App info");
+        if (!HomeStore.special(pkg)) m.getMenu().add(0, 9, 0, "App info");
         m.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -346,6 +401,7 @@ public class HomeActivity extends Activity {
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
             List<String> pk = new ArrayList<>();
             for (ResolveInfo r : res) if (!pk.contains(r.activityInfo.packageName)) pk.add(r.activityInfo.packageName);
+            pk.add(HomeStore.BHI);
             runOnUiThread(() -> {
                 allPkgs.clear();
                 allPkgs.addAll(pk);
@@ -389,6 +445,72 @@ public class HomeActivity extends Activity {
             c.setOnClickListener(x -> { closeDrawer(); open(pkg); });
             return c;
         }
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    private void settings() {
+        android.content.SharedPreferences hp = getSharedPreferences("home", MODE_PRIVATE);
+        boolean dial = !"digital".equals(hp.getString("clock", "dial"));
+        boolean bhiLine = hp.getBoolean("bhi_line", true);
+        String[] items = {
+                "Gold restyle all apps",
+                "Remove the gold restyle",
+                dial ? "Clock: switch to plain digital" : "Clock: switch to the moon-phase watch dial",
+                bhiLine ? "Hide the BHI line under the clock" : "Show the BHI line under the clock",
+                "Put the BHI icon back on the home screen",
+                "Change wallpaper"};
+        new AlertDialog.Builder(this)
+                .setTitle("J Lewis Home")
+                .setItems(items, (d, which) -> {
+                    switch (which) {
+                        case 0: goldRestyle(); break;
+                        case 1: removeGold(); break;
+                        case 2: hp.edit().putString("clock", dial ? "digital" : "dial").apply(); refresh(); break;
+                        case 3: hp.edit().putBoolean("bhi_line", !bhiLine).apply(); refresh(); break;
+                        case 4: HomeStore.add(this, "home", HomeStore.BHI); refresh(); break;
+                        case 5:
+                            try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")); }
+                            catch (Exception ignored) {}
+                            break;
+                    }
+                })
+                .show();
+    }
+
+    /** Makes a black-and-gold icon for every app, keeping any icon you chose yourself. */
+    private void goldRestyle() {
+        Toast.makeText(this, "Gilding your apps…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            java.util.Set<String> gold = HomeStore.goldSet(this);
+            int done = 0;
+            List<String> pkgs = new ArrayList<>(allPkgs);
+            for (String pkg : pkgs) {
+                if (HomeStore.special(pkg)) continue;
+                if (HomeStore.hasCustomIcon(this, pkg) && !gold.contains(pkg)) continue; // yours — leave it
+                try {
+                    android.graphics.Bitmap b = Deco.goldIcon(HomeStore.originalIcon(this, pkg), 288);
+                    if (HomeStore.saveIcon(this, pkg, b)) { gold.add(pkg); done++; }
+                } catch (Exception ignored) {}
+            }
+            HomeStore.setGold(this, gold);
+            final int n = done;
+            runOnUiThread(() -> {
+                refresh();
+                Toast.makeText(this, n + " apps restyled in gold. Your own icons were kept.", Toast.LENGTH_LONG).show();
+            });
+        }).start();
+    }
+
+    private void removeGold() {
+        java.util.Set<String> gold = HomeStore.goldSet(this);
+        for (String pkg : gold) {
+            //noinspection ResultOfMethodCallIgnored
+            HomeStore.iconFile(this, pkg).delete();
+        }
+        HomeStore.setGold(this, new java.util.HashSet<>());
+        refresh();
+        Toast.makeText(this, "Gold restyle removed. Your own icons were kept.", Toast.LENGTH_LONG).show();
     }
 
     // ------------------------------------------------------------------ helpers

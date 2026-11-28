@@ -18,6 +18,9 @@ import java.util.List;
 /** Remembers what's on your home screen and dock, your own icons and names. */
 final class HomeStore {
     static final int DOCK_MAX = 5;
+    static final String BHI = "@bhi";
+
+    static boolean special(String pkg) { return pkg.startsWith("@"); }
 
     private HomeStore() {}
 
@@ -65,6 +68,7 @@ final class HomeStore {
     static String label(Context c, String pkg) {
         String custom = p(c).getString("label_" + pkg, null);
         if (custom != null) return custom;
+        if (BHI.equals(pkg)) return "BHI study";
         try {
             PackageManager pm = c.getPackageManager();
             return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
@@ -89,8 +93,27 @@ final class HomeStore {
             Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
             if (b != null) return new BitmapDrawable(c.getResources(), b);
         }
+        return originalIcon(c, pkg);
+    }
+
+    /** The app's own icon, ignoring any icon you've set. */
+    static Drawable originalIcon(Context c, String pkg) {
+        if (BHI.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.bhiIcon(c, 288));
         try { return c.getPackageManager().getApplicationIcon(pkg); }
         catch (Exception e) { return c.getPackageManager().getDefaultActivityIcon(); }
+    }
+
+    // ---- gold restyle: icons made by the one-tap restyle, so they can be undone ----
+    static java.util.Set<String> goldSet(Context c) {
+        return new java.util.HashSet<>(p(c).getStringSet("gold", new java.util.HashSet<>()));
+    }
+
+    static void setGold(Context c, java.util.Set<String> s) { p(c).edit().putStringSet("gold", s).apply(); }
+
+    /** An icon you chose yourself: never touched by the restyle. */
+    static void markOwn(Context c, String pkg) {
+        java.util.Set<String> s = goldSet(c);
+        if (s.remove(pkg)) setGold(c, s);
     }
 
     static boolean saveIcon(Context c, String pkg, Bitmap b) {
@@ -102,15 +125,21 @@ final class HomeStore {
     }
 
     static void resetIcon(Context c, String pkg) {
+        markOwn(c, pkg);
         //noinspection ResultOfMethodCallIgnored
         iconFile(c, pkg).delete();
     }
 
     static boolean installed(Context c, String pkg) {
+        if (BHI.equals(pkg)) return true;
         return c.getPackageManager().getLaunchIntentForPackage(pkg) != null;
     }
 
     static boolean launch(Context c, String pkg) {
+        if (BHI.equals(pkg)) {
+            c.startActivity(new Intent(c, BhiActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        }
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return false;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
