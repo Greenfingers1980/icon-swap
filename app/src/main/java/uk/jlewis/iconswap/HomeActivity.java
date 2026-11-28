@@ -165,9 +165,14 @@ public class HomeActivity extends Activity {
         grid.removeAllViews();
         List<String> shown = new ArrayList<>();
         for (String p : home) if (HomeStore.installed(this, p)) shown.add(p);
-        if (shown.isEmpty()) {
+        boolean hintDismissed = getSharedPreferences("home", MODE_PRIVATE).getBoolean("hint_off", false);
+        if (shown.isEmpty() && dk.isEmpty() && !hintDismissed) {
             TextView hint = new TextView(this);
-            hint.setText("Swipe up or tap All apps, then press and hold an app to put it here or in the bottom row.");
+            hint.setText("Swipe up or tap All apps, then press and hold an app to put it here or in the bottom row.\n\n(Tap to hide this.)");
+            hint.setOnClickListener(v -> {
+                getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("hint_off", true).apply();
+                refresh();
+            });
             hint.setTextSize(16);
             hint.setPadding(dp(16), dp(24), dp(16), 0);
             shadow(hint);
