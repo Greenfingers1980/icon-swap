@@ -28,7 +28,9 @@ your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an A
 
 - Turn it on: Settings → Apps → Default apps → Home app → **J Lewis Home**.
 - Swipe up or tap **All apps**. Press and hold an app to add it to the home screen or the bottom row.
-- Press and hold any app for **Change icon**, **Rename**, move, remove or App info.
+- **Drag and drop:** press, hold and drag to rearrange, move between the home screen and bottom row,
+  drag out of All apps, or drop on the bar at the top to remove. Press and hold without moving
+  for **Change icon**, **Rename** and App info.
 - Custom icons show full size everywhere, with no badge.
 - To go back to your old home screen, choose it again in the same Settings menu.
 
