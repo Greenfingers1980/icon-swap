@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'uk.jlewis.iconswap'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'uk.jlewis.iconswap'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // A fixed key kept in the repo, so each new build installs over the old one.
+        fixed {
+            storeFile file('iconswap.keystore')
+            storePassword 'iconswap'
+            keyAlias 'iconswap'
+            keyPassword 'iconswap'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
