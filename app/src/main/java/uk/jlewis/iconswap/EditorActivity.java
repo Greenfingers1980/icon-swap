@@ -18,6 +18,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -48,6 +49,7 @@ public class EditorActivity extends Activity {
 
     private ImageView preview;
     private EditText name;
+    private CheckBox showName;
     private TextView modeHelp;
     private LinearLayout opacityRow;
     private Button[] modeBtns, shapeBtns;
@@ -101,6 +103,13 @@ public class EditorActivity extends Activity {
         name = Ui.input(this, appLabel);
         name.setText(appLabel);
         col.addView(name);
+        showName = new CheckBox(this);
+        showName.setText("Show the name under the icon");
+        showName.setTextSize(15);
+        showName.setTextColor(Ui.INK);
+        showName.setChecked(true);
+        showName.setMinHeight(Ui.dp(this, 48));
+        col.addView(showName);
 
         col.addView(Ui.label(this, "Style"));
         modeBtns = chips(col, MODES, i -> { mode = i; refreshChips(); redraw(); });
@@ -142,11 +151,17 @@ public class EditorActivity extends Activity {
         Button add = Ui.button(this, "Add to home screen", true);
         LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 54));
         addLp.topMargin = Ui.dp(this, 26);
-        add.setOnClickListener(v -> addShortcut());
+        add.setOnClickListener(v -> addWidget());
         col.addView(add, addLp);
 
+        Button asShortcut = Ui.button(this, "Add as a shortcut instead", false);
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
+        scLp.topMargin = Ui.dp(this, 10);
+        asShortcut.setOnClickListener(v -> addShortcut());
+        col.addView(asShortcut, scLp);
+
         TextView note = new TextView(this);
-        note.setText("Tip: once it's added, you can long-press the old icon and choose Remove so only your new one shows.");
+        note.setText("Add to home screen places your picture full size with no badge. Long-press it to stretch it bigger, or long-press the old icon and choose Remove so only yours shows.\n\nShortcuts look like normal icons, but some phones put a small Icon Swap badge on them.");
         note.setTextSize(14);
         note.setTextColor(Ui.MUTE);
         note.setPadding(0, Ui.dp(this, 12), 0, 0);
@@ -228,13 +243,16 @@ public class EditorActivity extends Activity {
     }
 
     /** Builds the finished icon. */
-    private Bitmap render() {
+    private Bitmap render() { return render(false); }
+
+    /** adaptive = full-bleed art for the phone to cut to its own icon shape. */
+    private Bitmap render(boolean adaptive) {
         Bitmap out = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
         int save = c.save();
-        Path clip = shapePath();
+        Path clip = adaptive ? null : shapePath();
         if (clip != null) c.clipPath(clip);
 
         if (mode == 1) {
@@ -244,12 +262,12 @@ public class EditorActivity extends Activity {
         } else {
             if (colour != Color.TRANSPARENT) c.drawColor(colour);
             if (picture != null) drawPicture(c, p);
-            else c.drawBitmap(original, null, inset(0.18f), p);
+            else c.drawBitmap(original, null, inset(adaptive ? 0.25f : 0.18f), p);
         }
         c.restoreToCount(save);
 
         if (mode == 2) {
-            float bs = S * 0.36f, m = S * 0.04f;
+            float bs = S * (adaptive ? 0.26f : 0.36f), m = S * (adaptive ? 0.19f : 0.04f);
             RectF r = new RectF(S - bs - m, S - bs - m, S - m, S - m);
             Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
             ring.setColor(Color.WHITE);
@@ -293,7 +311,7 @@ public class EditorActivity extends Activity {
         ShortcutInfo info = new ShortcutInfo.Builder(this, "swap_" + pkg + "_" + System.currentTimeMillis())
                 .setShortLabel(label.length() > 25 ? label.substring(0, 25) : label)
                 .setLongLabel(label)
-                .setIcon(Icon.createWithBitmap(render()))
+                .setIcon(Icon.createWithAdaptiveBitmap(render(true)))
                 .setIntent(open)
                 .build();
         try {
@@ -301,6 +319,23 @@ public class EditorActivity extends Activity {
             Toast.makeText(this, "Confirm on the next screen to place it.", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, "Couldn't add the shortcut: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void addWidget() {
+        String label = name.getText().toString().trim();
+        if (label.isEmpty()) label = appLabel;
+        Bitmap icon = Bitmap.createScaledBitmap(render(), 288, 288, true);
+        if (!IconWidget.savePending(this, icon, pkg, label, showName.isChecked())) {
+            Toast.makeText(this, "Couldn't save the icon — try again.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        boolean ok = false;
+        try { ok = IconWidget.requestPin(this); } catch (Exception ignored) {}
+        if (ok) {
+            Toast.makeText(this, "Confirm on the next screen to place it.", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "Your home screen won't let apps add it directly. Long-press an empty space → Widgets → Icon Swap, and drag it on — your icon will appear.", Toast.LENGTH_LONG).show();
         }
     }
 
