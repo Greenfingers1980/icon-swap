@@ -20,3 +20,14 @@ tap `IconSwap.apk`, and allow your browser to install apps when Android asks.
 
 If your home screen won't place the icon directly, long-press an empty space →
 Widgets → Icon Swap, and drag it on: the icon you just made appears.
+
+## J Lewis Home (launcher)
+
+The same install includes **J Lewis Home**, a simple home screen with no ads or tracking:
+your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an All apps list.
+
+- Turn it on: Settings → Apps → Default apps → Home app → **J Lewis Home**.
+- Swipe up or tap **All apps**. Press and hold an app to add it to the home screen or the bottom row.
+- Press and hold any app for **Change icon**, **Rename**, move, remove or App info.
+- Custom icons show full size everywhere, with no badge.
+- To go back to your old home screen, choose it again in the same Settings menu.

@@ -10,4 +10,10 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:textColorPrimary">@color/ink</item>
     </style>
+    <style name="HomeTheme" parent="@android:style/Theme.Material.Wallpaper.NoTitleBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
 </resources>

@@ -48,6 +48,7 @@ public class EditorActivity extends Activity {
             Color.parseColor("#2E7D6B"), Color.parseColor("#C9A227"), Color.WHITE, Color.BLACK, Color.TRANSPARENT};
 
     private String pkg, appLabel;
+    private boolean forLauncher;
     private Bitmap original, picture;
     private int mode = 0, shape = 0, colour = COLOURS[0];
     private int zoom = 100, opacity = 100;
@@ -64,6 +65,7 @@ public class EditorActivity extends Activity {
         super.onCreate(b);
         pkg = getIntent().getStringExtra("pkg");
         appLabel = getIntent().getStringExtra("label");
+        forLauncher = getIntent().getBooleanExtra("forLauncher", false);
         if (pkg == null) { finish(); return; }
         original = drawableToBitmap(loadIcon(pkg));
 
@@ -156,14 +158,15 @@ public class EditorActivity extends Activity {
         Button add = Ui.button(this, "Add to home screen", true);
         LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 54));
         addLp.topMargin = Ui.dp(this, 26);
-        add.setOnClickListener(v -> addWidget());
+        if (forLauncher) add.setText("Use this icon");
+        add.setOnClickListener(v -> { if (forLauncher) useInLauncher(); else addWidget(); });
         col.addView(add, addLp);
 
         Button asShortcut = Ui.button(this, "Add as a shortcut instead", false);
         LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
         scLp.topMargin = Ui.dp(this, 10);
         asShortcut.setOnClickListener(v -> addShortcut());
-        col.addView(asShortcut, scLp);
+        if (!forLauncher) col.addView(asShortcut, scLp);
 
         Button savePic = Ui.button(this, "Save picture to gallery", false);
         LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
@@ -176,6 +179,7 @@ public class EditorActivity extends Activity {
         note.setTextSize(14);
         note.setTextColor(Ui.MUTE);
         note.setPadding(0, Ui.dp(this, 12), 0, 0);
+        if (forLauncher) note.setText("Your icon shows full size in J Lewis Home, on the home screen, in the bottom row and in All apps.");
         col.addView(note);
 
         setContentView(scroll);
@@ -347,6 +351,17 @@ public class EditorActivity extends Activity {
             Toast.makeText(this, "Confirm on the next screen to place it.", Toast.LENGTH_SHORT).show();
         } else {
             Toast.makeText(this, "Your home screen won't let apps add it directly. Long-press an empty space → Widgets → Icon Swap, and drag it on — your icon will appear.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void useInLauncher() {
+        if (HomeStore.saveIcon(this, pkg, render())) {
+            String label = name.getText().toString().trim();
+            if (!label.isEmpty() && !label.equals(appLabel)) HomeStore.setLabel(this, pkg, label);
+            setResult(RESULT_OK);
+            finish();
+        } else {
+            Toast.makeText(this, "Couldn't save the icon — try again.", Toast.LENGTH_LONG).show();
         }
     }
 
