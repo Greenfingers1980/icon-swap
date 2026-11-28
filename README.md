@@ -42,3 +42,10 @@ your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an A
 - **One-tap gold restyle:** press and hold an empty part of the home screen → *Gold restyle all apps*.
   Icons you made yourself are kept; *Remove the gold restyle* undoes it.
 - **BHI study** icon and the line under the clock: shows your lesson and session and opens your lessons.
+
+### Clean Sweep
+
+Makes "deleted" mean gone for good. Find it in All apps, or press and hold an empty space → *Clean Sweep*.
+It empties the phone's Recently deleted, finds hidden bins, leftover thumbnails and `LOST.DIR`,
+and links to the Google Photos, Drive and Gmail bins. It needs **All files access** (it asks), and
+nothing leaves the phone.

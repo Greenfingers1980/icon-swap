@@ -19,6 +19,7 @@ import java.util.List;
 final class HomeStore {
     static final int DOCK_MAX = 5;
     static final String BHI = "@bhi";
+    static final String CLEAN = "@clean";
 
     static boolean special(String pkg) { return pkg.startsWith("@"); }
 
@@ -131,6 +132,7 @@ final class HomeStore {
         String custom = p(c).getString("label_" + pkg, null);
         if (custom != null) return custom;
         if (BHI.equals(pkg)) return "BHI study";
+        if (CLEAN.equals(pkg)) return "Clean Sweep";
         try {
             PackageManager pm = c.getPackageManager();
             return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
@@ -161,6 +163,7 @@ final class HomeStore {
     /** The app's own icon, ignoring any icon you've set. */
     static Drawable originalIcon(Context c, String pkg) {
         if (BHI.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.bhiIcon(c, 288));
+        if (CLEAN.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.cleanIcon(c, 288));
         try { return c.getPackageManager().getApplicationIcon(pkg); }
         catch (Exception e) { return c.getPackageManager().getDefaultActivityIcon(); }
     }
@@ -193,13 +196,17 @@ final class HomeStore {
     }
 
     static boolean installed(Context c, String pkg) {
-        if (BHI.equals(pkg)) return true;
+        if (special(pkg)) return true;
         return c.getPackageManager().getLaunchIntentForPackage(pkg) != null;
     }
 
     static boolean launch(Context c, String pkg) {
         if (BHI.equals(pkg)) {
             c.startActivity(new Intent(c, BhiActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        }
+        if (CLEAN.equals(pkg)) {
+            c.startActivity(new Intent(c, CleanActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         }
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);

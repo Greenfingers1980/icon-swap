@@ -198,6 +198,31 @@ final class Deco {
         return n == 0 ? 0 : (float) hit / n;
     }
 
+    /** The Clean Sweep icon: a gold four-point sparkle with two small ones. */
+    static Bitmap cleanIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(goldShader(s * 0.3f, s * 0.3f, s * 0.7f, s * 0.7f));
+        sparkle(cv, s * 0.47f, s * 0.53f, s * 0.2f, g);
+        sparkle(cv, s * 0.64f, s * 0.36f, s * 0.08f, g);
+        sparkle(cv, s * 0.65f, s * 0.64f, s * 0.05f, g);
+        return out;
+    }
+
+    private static void sparkle(Canvas cv, float x, float y, float r, Paint p) {
+        Path path = new Path();
+        float w = r * 0.22f;
+        path.moveTo(x, y - r);
+        path.quadTo(x + w * 0.4f, y - w * 0.4f, x + r, y);
+        path.quadTo(x + w * 0.4f, y + w * 0.4f, x, y + r);
+        path.quadTo(x - w * 0.4f, y + w * 0.4f, x - r, y);
+        path.quadTo(x - w * 0.4f, y - w * 0.4f, x, y - r);
+        path.close();
+        cv.drawPath(path, p);
+    }
+
     /** The BHI study icon: gold "BHI" on an enamel medallion. */
     static Bitmap bhiIcon(Context c, int s) {
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);

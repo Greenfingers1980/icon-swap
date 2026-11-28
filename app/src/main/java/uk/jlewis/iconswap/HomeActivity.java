@@ -463,6 +463,7 @@ public class HomeActivity extends Activity {
             List<String> pk = new ArrayList<>();
             for (ResolveInfo r : res) if (!pk.contains(r.activityInfo.packageName)) pk.add(r.activityInfo.packageName);
             pk.add(HomeStore.BHI);
+            pk.add(HomeStore.CLEAN);
             runOnUiThread(() -> {
                 allPkgs.clear();
                 allPkgs.addAll(pk);
@@ -692,7 +693,8 @@ public class HomeActivity extends Activity {
                 dial ? "Clock: switch to plain digital" : "Clock: switch to the moon-phase watch dial",
                 bhiLine ? "Hide the BHI line under the clock" : "Show the BHI line under the clock",
                 "Put the BHI icon back on the home screen",
-                "Change wallpaper"};
+                "Change wallpaper",
+                "Clean Sweep (empty deleted stuff for good)"};
         new AlertDialog.Builder(this)
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
@@ -706,6 +708,7 @@ public class HomeActivity extends Activity {
                             try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")); }
                             catch (Exception ignored) {}
                             break;
+                        case 6: HomeStore.launch(this, HomeStore.CLEAN); break;
                     }
                 })
                 .show();
