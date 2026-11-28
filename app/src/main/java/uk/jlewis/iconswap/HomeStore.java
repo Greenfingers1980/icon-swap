@@ -26,7 +26,45 @@ final class HomeStore {
 
     private static SharedPreferences p(Context c) { return c.getSharedPreferences("home", Context.MODE_PRIVATE); }
 
+    // ---- home screen spaces: position i holds an app or "" for a gap ----
+    static List<String> slots(Context c) {
+        String s = p(c).getString("cells", null);
+        List<String> out = new ArrayList<>();
+        if (s == null) { // first run of the grid: lay the old list out in order
+            out.addAll(rawList(c, "home"));
+            saveSlots(c, out);
+            return out;
+        }
+        if (!s.isEmpty()) out.addAll(Arrays.asList(s.split(",", -1)));
+        return out;
+    }
+
+    static void saveSlots(Context c, List<String> slots) {
+        int end = slots.size();
+        while (end > 0 && slots.get(end - 1).isEmpty()) end--;
+        p(c).edit().putString("cells", String.join(",", slots.subList(0, end))).apply();
+    }
+
+    static int firstEmpty(List<String> slots) {
+        int i = slots.indexOf("");
+        return i >= 0 ? i : slots.size();
+    }
+
+    static void put(List<String> slots, int i, String pkg) {
+        while (slots.size() <= i) slots.add("");
+        slots.set(i, pkg);
+    }
+
     static List<String> list(Context c, String key) {
+        if (key.equals("home")) {
+            List<String> out = new ArrayList<>();
+            for (String x : slots(c)) if (!x.isEmpty()) out.add(x);
+            return out;
+        }
+        return rawList(c, key);
+    }
+
+    private static List<String> rawList(Context c, String key) {
         String s = p(c).getString(key, "");
         List<String> out = new ArrayList<>();
         if (!s.isEmpty()) out.addAll(Arrays.asList(s.split(",")));
@@ -34,6 +72,7 @@ final class HomeStore {
     }
 
     static void save(Context c, String key, List<String> pkgs) {
+        if (key.equals("home")) { saveSlots(c, new ArrayList<>(pkgs)); return; }
         p(c).edit().putString(key, String.join(",", pkgs)).apply();
     }
 
@@ -41,6 +80,13 @@ final class HomeStore {
     static List<String> dock(Context c) { return list(c, "dock"); }
 
     static boolean add(Context c, String key, String pkg) {
+        if (key.equals("home")) {
+            List<String> sl = slots(c);
+            if (sl.contains(pkg)) return true;
+            put(sl, firstEmpty(sl), pkg);
+            saveSlots(c, sl);
+            return true;
+        }
         List<String> l = list(c, key);
         if (l.contains(pkg)) return true;
         if (key.equals("dock") && l.size() >= DOCK_MAX) return false;
@@ -50,12 +96,28 @@ final class HomeStore {
     }
 
     static void remove(Context c, String key, String pkg) {
+        if (key.equals("home")) {
+            List<String> sl = slots(c);
+            int i = sl.indexOf(pkg);
+            if (i >= 0) { sl.set(i, ""); saveSlots(c, sl); }
+            return;
+        }
         List<String> l = list(c, key);
         l.remove(pkg);
         save(c, key, l);
     }
 
     static void move(Context c, String key, String pkg, int dir) {
+        if (key.equals("home")) {
+            List<String> sl = slots(c);
+            int i = sl.indexOf(pkg), j = i + dir;
+            if (i < 0 || j < 0) return;
+            put(sl, j, sl.size() > j ? sl.get(j) : "");
+            sl.set(i, sl.get(j));
+            sl.set(j, pkg);
+            saveSlots(c, sl);
+            return;
+        }
         List<String> l = list(c, key);
         int i = l.indexOf(pkg), j = i + dir;
         if (i < 0 || j < 0 || j >= l.size()) return;

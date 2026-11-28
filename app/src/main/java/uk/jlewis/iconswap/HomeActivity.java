@@ -46,6 +46,8 @@ public class HomeActivity extends Activity {
     private static final int COLS = 4;
 
     private FrameLayout root;
+    private ScrollView gridScroll;
+    private boolean waitingForLayout;
     private LinearLayout top;
     private TextView removeBar;
 
@@ -139,6 +141,7 @@ public class HomeActivity extends Activity {
         col.addView(top);
 
         ScrollView sv = new ScrollView(this);
+        gridScroll = sv;
         sv.setVerticalScrollBarEnabled(false);
         sv.setFillViewport(true);
         grid = new LinearLayout(this);
@@ -234,8 +237,13 @@ public class HomeActivity extends Activity {
         buildTop();
         List<String> home = HomeStore.home(this), dk = HomeStore.dock(this);
         grid.removeAllViews();
+        List<String> slots = HomeStore.slots(this);
+        boolean cleaned = false;
+        for (int i = 0; i < slots.size(); i++)
+            if (!slots.get(i).isEmpty() && !HomeStore.installed(this, slots.get(i))) { slots.set(i, ""); cleaned = true; }
+        if (cleaned) HomeStore.saveSlots(this, slots);
         List<String> shown = new ArrayList<>();
-        for (String p : home) if (HomeStore.installed(this, p)) shown.add(p);
+        for (String p : slots) if (!p.isEmpty() && HomeStore.installed(this, p)) shown.add(p);
         boolean hintDismissed = getSharedPreferences("home", MODE_PRIVATE).getBoolean("hint_off", false);
         if (shown.isEmpty() && dk.isEmpty() && !hintDismissed) {
             TextView hint = new TextView(this);
@@ -249,14 +257,27 @@ public class HomeActivity extends Activity {
             shadow(hint);
             grid.addView(hint);
         }
+        // enough rows to fill the screen, plus any already used further down
+        int cellH = dp(104);
+        int viewH = gridScroll.getHeight();
+        if (viewH == 0 && !waitingForLayout) {
+            waitingForLayout = true;
+            gridScroll.post(() -> { waitingForLayout = false; refresh(); });
+        }
+        int fitRows = Math.max(1, (viewH - grid.getPaddingBottom()) / cellH);
+        int usedRows = (slots.size() + COLS - 1) / COLS;
+        int rows = Math.max(fitRows, usedRows);
+        if (rows == usedRows && !slots.isEmpty() && HomeStore.firstEmpty(slots) >= slots.size()) rows++; // always a free row
         LinearLayout row = null;
-        for (int i = 0; i < shown.size(); i++) {
+        for (int i = 0; i < rows * COLS; i++) {
             if (i % COLS == 0) {
                 row = new LinearLayout(this);
                 row.setWeightSum(COLS);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, dp(104)));
+                grid.addView(row, new LinearLayout.LayoutParams(-1, cellH));
             }
-            row.addView(cell(shown.get(i), "home", true), new LinearLayout.LayoutParams(0, -1, 1f));
+            String p = i < slots.size() ? slots.get(i) : "";
+            View v = !p.isEmpty() && HomeStore.installed(this, p) ? cell(p, "home", true, i) : emptySpace(i);
+            row.addView(v, new LinearLayout.LayoutParams(0, -1, 1f));
         }
 
         dock.removeAllViews();
@@ -270,7 +291,17 @@ public class HomeActivity extends Activity {
         if (drawerAdapter != null) drawerAdapter.notifyDataSetChanged();
     }
 
-    private View cell(String pkg, String where, boolean withLabel) {
+    private View cell(String pkg, String where, boolean withLabel) { return cell(pkg, where, withLabel, -1); }
+
+    /** An empty space on the home screen that an app can be dropped into. */
+    private View emptySpace(int idx) {
+        View v = new View(this);
+        v.setOnLongClickListener(x -> { settings(); return true; });
+        v.setOnDragListener((x, e) -> onCellDrag(x, e, null, "home", idx));
+        return v;
+    }
+
+    private View cell(String pkg, String where, boolean withLabel, int idx) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER);
@@ -294,7 +325,7 @@ public class HomeActivity extends Activity {
         }
         c.setOnClickListener(v -> open(pkg));
         c.setOnLongClickListener(v -> { startDrag(c, iv, pkg, where); return true; });
-        if (!where.equals("drawer")) c.setOnDragListener((v, e) -> onCellDrag(v, e, pkg, where));
+        if (!where.equals("drawer")) c.setOnDragListener((v, e) -> onCellDrag(v, e, pkg, where, idx));
         return c;
     }
 
@@ -541,9 +572,9 @@ public class HomeActivity extends Activity {
         return true;
     }
 
-    private boolean onCellDrag(View v, android.view.DragEvent e, String targetPkg, String targetWhere) {
+    private boolean onCellDrag(View v, android.view.DragEvent e, String targetPkg, String targetWhere, int idx) {
         if (dragging == null) return false;
-        boolean self = targetPkg.equals(dragging.pkg) && targetWhere.equals(dragging.from);
+        boolean self = targetPkg != null && targetPkg.equals(dragging.pkg) && targetWhere.equals(dragging.from);
         switch (e.getAction()) {
             case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
             case android.view.DragEvent.ACTION_DRAG_ENTERED:
@@ -560,7 +591,7 @@ public class HomeActivity extends Activity {
                 v.setBackground(null);
                 if (self) return true; // let go where it started: show the menu
                 dragging.dropped = true;
-                place(dragging.pkg, dragging.from, targetWhere, targetPkg);
+                place(dragging.pkg, dragging.from, targetWhere, targetPkg, idx);
                 return true;
         }
         return true;
@@ -576,59 +607,77 @@ public class HomeActivity extends Activity {
                 return true;
             case android.view.DragEvent.ACTION_DROP:
                 if (where.equals(dragging.from)) {
-                    // dropped in a gap of its own row: move to the end
-                    List<String> l = HomeStore.list(this, where);
-                    if (l.remove(dragging.pkg)) { l.add(dragging.pkg); HomeStore.save(this, where, l); }
-                    dragging.dropped = dragging.moved = true;
+                    if (where.equals("dock")) { // dropped in a gap of the bottom row: move to the end
+                        List<String> l = HomeStore.list(this, where);
+                        if (l.remove(dragging.pkg)) { l.add(dragging.pkg); HomeStore.save(this, where, l); }
+                        dragging.dropped = dragging.moved = true;
+                    }
                     return true;
                 }
                 dragging.dropped = true;
-                place(dragging.pkg, dragging.from, where, null);
+                place(dragging.pkg, dragging.from, where, null, where.equals("home") ? HomeStore.firstEmpty(HomeStore.slots(this)) : -1);
                 return true;
         }
         return true;
     }
 
-    /** Puts pkg at targetPkg's place in list `to` (or at the end), taking it out of `from`. */
-    private void place(String pkg, String from, String to, String targetPkg) {
-        List<String> dest = HomeStore.list(this, to);
-        boolean fromList = from.equals("home") || from.equals("dock");
-        if (from.equals(to)) {
-            int a = dest.indexOf(pkg), b = targetPkg == null ? dest.size() - 1 : dest.indexOf(targetPkg);
-            if (a < 0 || b < 0) return;
-            dest.remove(a);
-            dest.add(b, pkg);
-            HomeStore.save(this, to, dest);
+    /** Puts pkg where it was dropped: a home space (idx) or the bottom row (at targetPkg, or the end). */
+    private void place(String pkg, String from, String to, String targetPkg, int idx) {
+        List<String> slots = HomeStore.slots(this);
+        List<String> dk = HomeStore.dock(this);
+
+        if (to.equals("home")) {
+            if (idx < 0) idx = HomeStore.firstEmpty(slots);
+            String occupant = idx < slots.size() ? slots.get(idx) : "";
+            if (occupant.equals(pkg)) return;
+            int old = slots.indexOf(pkg);
+            if (from.equals("home")) {
+                HomeStore.put(slots, idx, pkg);
+                if (old >= 0) slots.set(old, occupant); // swap (or leave a gap)
+            } else {
+                if (old >= 0) slots.set(old, "");
+                HomeStore.put(slots, idx, pkg);
+                if (!occupant.isEmpty()) {
+                    int di = dk.indexOf(pkg);
+                    if (from.equals("dock") && di >= 0) dk.set(di, occupant); // swap with the bottom row
+                    else HomeStore.put(slots, HomeStore.firstEmpty(slots), occupant);
+                } else if (from.equals("dock")) {
+                    dk.remove(pkg);
+                }
+            }
+            HomeStore.saveSlots(this, slots);
+            HomeStore.save(this, "dock", dk);
             return;
         }
-        if (dest.contains(pkg)) { // already there: just reposition it
-            dest.remove(pkg);
-        }
-        List<String> src = fromList ? HomeStore.list(this, from) : null;
-        int srcIndex = src == null ? -1 : src.indexOf(pkg);
-        int at = targetPkg == null ? dest.size() : Math.max(0, dest.indexOf(targetPkg));
 
-        if (to.equals("dock") && dest.size() >= HomeStore.DOCK_MAX) {
+        // to the bottom row
+        if (from.equals("dock")) {
+            int a = dk.indexOf(pkg), b = targetPkg == null ? dk.size() - 1 : dk.indexOf(targetPkg);
+            if (a < 0 || b < 0) return;
+            dk.remove(a);
+            dk.add(b, pkg);
+            HomeStore.save(this, "dock", dk);
+            return;
+        }
+        dk.remove(pkg);
+        int homeAt = slots.indexOf(pkg);
+        if (dk.size() >= HomeStore.DOCK_MAX) {
             if (targetPkg == null) {
                 Toast.makeText(this, "The bottom row is full — drop it onto an app there to swap.", Toast.LENGTH_LONG).show();
                 return;
             }
-            // full: swap places with the app it was dropped on
-            dest.set(dest.indexOf(targetPkg), pkg);
-            if (src != null && srcIndex >= 0) {
-                src.set(srcIndex, targetPkg);
-                if (src.lastIndexOf(targetPkg) != src.indexOf(targetPkg)) src.remove(src.lastIndexOf(targetPkg));
-                HomeStore.save(this, from, src);
-            } else {
-                List<String> home = HomeStore.home(this);
-                if (!home.contains(targetPkg)) { home.add(targetPkg); HomeStore.save(this, "home", home); }
-            }
-            HomeStore.save(this, to, dest);
-            return;
+            int ti = dk.indexOf(targetPkg);
+            if (ti < 0) return;
+            dk.set(ti, pkg);
+            if (homeAt >= 0) slots.set(homeAt, targetPkg);           // swap places
+            else HomeStore.put(slots, HomeStore.firstEmpty(slots), targetPkg);
+        } else {
+            int at = targetPkg == null ? dk.size() : Math.max(0, dk.indexOf(targetPkg));
+            dk.add(Math.min(at, dk.size()), pkg);
+            if (homeAt >= 0) slots.set(homeAt, "");
         }
-        dest.add(Math.min(at, dest.size()), pkg);
-        HomeStore.save(this, to, dest);
-        if (src != null && srcIndex >= 0) { src.remove(srcIndex); HomeStore.save(this, from, src); }
+        HomeStore.saveSlots(this, slots);
+        HomeStore.save(this, "dock", dk);
     }
 
     // ------------------------------------------------------------------ settings
