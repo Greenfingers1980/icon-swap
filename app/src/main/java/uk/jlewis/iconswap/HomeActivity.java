@@ -464,6 +464,7 @@ public class HomeActivity extends Activity {
             for (ResolveInfo r : res) if (!pk.contains(r.activityInfo.packageName)) pk.add(r.activityInfo.packageName);
             pk.add(HomeStore.BHI);
             pk.add(HomeStore.CLEAN);
+            pk.add(HomeStore.TIDY);
             runOnUiThread(() -> {
                 allPkgs.clear();
                 allPkgs.addAll(pk);
@@ -694,7 +695,8 @@ public class HomeActivity extends Activity {
                 bhiLine ? "Hide the BHI line under the clock" : "Show the BHI line under the clock",
                 "Put the BHI icon back on the home screen",
                 "Change wallpaper",
-                "Clean Sweep (empty deleted stuff for good)"};
+                "Clean Sweep (empty deleted stuff for good)",
+                "App Tidy (fewer apps)"};
         new AlertDialog.Builder(this)
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
@@ -709,6 +711,7 @@ public class HomeActivity extends Activity {
                             catch (Exception ignored) {}
                             break;
                         case 6: HomeStore.launch(this, HomeStore.CLEAN); break;
+                        case 7: HomeStore.launch(this, HomeStore.TIDY); break;
                     }
                 })
                 .show();

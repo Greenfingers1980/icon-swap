@@ -49,3 +49,9 @@ Makes "deleted" mean gone for good. Find it in All apps, or press and hold an em
 It empties the phone's Recently deleted, finds hidden bins, leftover thumbnails and `LOST.DIR`,
 and links to the Google Photos, Drive and Gmail bins. It needs **All files access** (it asks), and
 nothing leaves the phone.
+
+### App Tidy
+
+Shows every app by when you last opened it (never in a year / not for 2 months / recently) with its
+size, flags several apps doing the same job, and lists other password apps to move into 1Password.
+**Remove** uses Android's own confirm screen; built-in apps can only be turned off.

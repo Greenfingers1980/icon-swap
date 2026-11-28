@@ -20,6 +20,7 @@ final class HomeStore {
     static final int DOCK_MAX = 5;
     static final String BHI = "@bhi";
     static final String CLEAN = "@clean";
+    static final String TIDY = "@tidy";
 
     static boolean special(String pkg) { return pkg.startsWith("@"); }
 
@@ -133,6 +134,7 @@ final class HomeStore {
         if (custom != null) return custom;
         if (BHI.equals(pkg)) return "BHI study";
         if (CLEAN.equals(pkg)) return "Clean Sweep";
+        if (TIDY.equals(pkg)) return "App Tidy";
         try {
             PackageManager pm = c.getPackageManager();
             return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
@@ -164,6 +166,7 @@ final class HomeStore {
     static Drawable originalIcon(Context c, String pkg) {
         if (BHI.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.bhiIcon(c, 288));
         if (CLEAN.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.cleanIcon(c, 288));
+        if (TIDY.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.tidyIcon(c, 288));
         try { return c.getPackageManager().getApplicationIcon(pkg); }
         catch (Exception e) { return c.getPackageManager().getDefaultActivityIcon(); }
     }
@@ -207,6 +210,10 @@ final class HomeStore {
         }
         if (CLEAN.equals(pkg)) {
             c.startActivity(new Intent(c, CleanActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        }
+        if (TIDY.equals(pkg)) {
+            c.startActivity(new Intent(c, TidyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         }
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);

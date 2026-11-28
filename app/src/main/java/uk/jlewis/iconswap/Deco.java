@@ -198,6 +198,28 @@ final class Deco {
         return n == 0 ? 0 : (float) hit / n;
     }
 
+    /** The App Tidy icon: a grid of gold tiles with gaps — fewer apps. */
+    static Bitmap tidyIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(goldShader(s * 0.3f, s * 0.3f, s * 0.7f, s * 0.7f));
+        Paint o = new Paint(Paint.ANTI_ALIAS_FLAG);
+        o.setStyle(Paint.Style.STROKE);
+        o.setStrokeWidth(Math.max(1f, s * 0.012f));
+        o.setColor(GOLD);
+        o.setAlpha(120);
+        float t = s * 0.13f, gap = s * 0.04f, x0 = s / 2f - t - gap / 2f, y0 = s / 2f - t - gap / 2f;
+        boolean[] filled = {true, false, true, true};
+        for (int i = 0; i < 4; i++) {
+            float x = x0 + (i % 2) * (t + gap), y = y0 + (i / 2) * (t + gap);
+            android.graphics.RectF r = new android.graphics.RectF(x, y, x + t, y + t);
+            cv.drawRoundRect(r, t * 0.25f, t * 0.25f, filled[i] ? g : o);
+        }
+        return out;
+    }
+
     /** The Clean Sweep icon: a gold four-point sparkle with two small ones. */
     static Bitmap cleanIcon(Context c, int s) {
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
