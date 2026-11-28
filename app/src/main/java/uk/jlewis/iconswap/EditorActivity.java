@@ -15,7 +15,11 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
+import android.content.ContentValues;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -29,6 +33,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 
 /** Screen 2: choose your picture, see the new icon, add it to the home screen. */
 public class EditorActivity extends Activity {
@@ -160,8 +165,14 @@ public class EditorActivity extends Activity {
         asShortcut.setOnClickListener(v -> addShortcut());
         col.addView(asShortcut, scLp);
 
+        Button savePic = Ui.button(this, "Save picture to gallery", false);
+        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
+        spLp.topMargin = Ui.dp(this, 10);
+        savePic.setOnClickListener(v -> savePicture());
+        col.addView(savePic, spLp);
+
         TextView note = new TextView(this);
-        note.setText("Add to home screen places your picture full size with no badge. Long-press it to stretch it bigger, or long-press the old icon and choose Remove so only yours shows.\n\nShortcuts look like normal icons, but some phones put a small Icon Swap badge on them.");
+        note.setText("Add to home screen places your picture full size with no badge. Long-press it to stretch it bigger, or long-press the old icon and choose Remove so only yours shows. (Widgets can't go in the bottom dock row.)\n\nShortcuts can go in the dock, but some phones put a small Icon Swap badge on them.\n\nFor the dock with no badge: save the picture, then in a launcher like Lawnchair long-press the app → Edit → tap the icon → choose the picture from your gallery.");
         note.setTextSize(14);
         note.setTextColor(Ui.MUTE);
         note.setPadding(0, Ui.dp(this, 12), 0, 0);
@@ -336,6 +347,29 @@ public class EditorActivity extends Activity {
             Toast.makeText(this, "Confirm on the next screen to place it.", Toast.LENGTH_SHORT).show();
         } else {
             Toast.makeText(this, "Your home screen won't let apps add it directly. Long-press an empty space → Widgets → Icon Swap, and drag it on — your icon will appear.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void savePicture() {
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, "Saving needs Android 10 or newer.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String label = name.getText().toString().trim();
+        if (label.isEmpty()) label = appLabel;
+        String fileName = label.replaceAll("[^A-Za-z0-9 _-]", "").trim();
+        if (fileName.isEmpty()) fileName = "icon";
+        ContentValues cv = new ContentValues();
+        cv.put(MediaStore.Images.Media.DISPLAY_NAME, fileName + " icon " + System.currentTimeMillis() + ".png");
+        cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Icon Swap");
+        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+        if (uri == null) { Toast.makeText(this, "Couldn't save the picture.", Toast.LENGTH_LONG).show(); return; }
+        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+            render().compress(Bitmap.CompressFormat.PNG, 100, out);
+            Toast.makeText(this, "Saved to Pictures › Icon Swap", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Couldn't save the picture.", Toast.LENGTH_LONG).show();
         }
     }
 
