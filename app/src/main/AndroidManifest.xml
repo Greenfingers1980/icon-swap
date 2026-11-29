@@ -15,6 +15,8 @@
     </queries>
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Quality Finder: load its fonts -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -77,6 +79,20 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:taskAffinity="uk.jlewis.iconswap.notebook">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".FinderActivity"
+            android:label="Quality Finder"
+            android:icon="@mipmap/ic_finder"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:taskAffinity="uk.jlewis.iconswap.finder">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

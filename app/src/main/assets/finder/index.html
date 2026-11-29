@@ -1,0 +1,400 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Quiet Quality Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: a single column of cloth "swatch" rows, each with a swing-tag price ceiling; sizes panel sits above like a tailor's ticket */
+:root{
+  --bg:#ECEEE8; --surface:#FAFAF6; --ink:#1E2722; --muted:#5D675F; --rule:#CBD2C6;
+  --moss:#2F6440; --heather:#6A5C78; --tag:#F3EEDD; --tag-ink:#3A3325;
+  --f-display:"Gloock", Georgia, "Times New Roman", serif;
+  --f-body:"Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121815; --surface:#1B231E; --ink:#E4E9E1; --muted:#9AA79C; --rule:#2E3A32;
+  --moss:#8CC79A; --heather:#B9AACB; --tag:#2C2A22; --tag-ink:#EDE3C6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121815; --surface:#1B231E; --ink:#E4E9E1; --muted:#9AA79C; --rule:#2E3A32;
+  --moss:#8CC79A; --heather:#B9AACB; --tag:#2C2A22; --tag-ink:#EDE3C6; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding-block:20px 48px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex;flex-direction:column;gap:22px}
+h1{font-family:var(--f-display);font-weight:400;font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0;text-wrap:balance}
+.lede{color:var(--muted);margin:6px 0 0;max-width:60ch}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--heather);font-weight:600}
+.ticket{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.sizes{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--f-mono);font-size:13px}
+.sizes span b{font-family:var(--f-body);font-weight:500;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-right:6px}
+.row-opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:14px}
+.row-opts label{display:flex;gap:8px;align-items:center;cursor:pointer}
+input[type=checkbox]{accent-color:var(--moss);width:17px;height:17px}
+details summary{cursor:pointer;color:var(--moss);font-weight:600;font-size:14px}
+.sizeset{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.sizeset p{margin:0;color:var(--muted);font-size:13.5px;max-width:62ch}
+.sz{display:grid;grid-template-columns:1fr;gap:6px;border-top:1px solid var(--rule);padding-top:10px}
+.sz-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.sz-head strong{font-weight:600}
+.state{font-size:12px;font-family:var(--f-mono)}
+.state.on{color:var(--moss)} .state.off{color:var(--muted)}
+.sz-line{display:flex;gap:8px;flex-wrap:wrap}
+.sz-line input{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+.btn{font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:4px;border:1px solid var(--rule);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:focus-visible,.go:focus-visible,.tabs button:focus-visible,.step:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding-block:8px}
+.tabs button{font:inherit;font-size:13.5px;font-weight:500;white-space:nowrap;border:1px solid var(--rule);background:var(--surface);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section{display:flex;flex-direction:column;gap:2px}
+section h2{font-family:var(--f-display);font-weight:400;font-size:24px;margin:8px 0 2px}
+.fit{font-size:13px;color:var(--muted);margin:0 0 8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--rule)}
+.item .name{font-weight:600;font-size:15.5px}
+.item .look{font-size:13px;color:var(--muted);grid-column:1/2}
+.kind{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--heather);font-weight:600;margin-left:6px}
+.right{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.tag{position:relative;display:flex;align-items:center;gap:2px;background:var(--tag);color:var(--tag-ink);font-family:var(--f-mono);font-size:13px;padding:3px 4px 3px 16px;border-radius:2px 4px 4px 2px;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%)}
+.tag::before{content:"";position:absolute;left:7px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--bg)}
+.tag .v{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+.step{font:inherit;font-family:var(--f-mono);background:transparent;border:0;color:var(--tag-ink);width:24px;height:24px;cursor:pointer;border-radius:3px}
+.step:hover{background:color-mix(in srgb,var(--tag-ink) 12%,transparent)}
+.go{font-weight:600;font-size:13.5px;text-decoration:none;color:var(--bg);background:var(--moss);padding:7px 12px;border-radius:4px;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.go.alt{background:transparent;color:var(--moss);border:1px solid var(--moss);padding:6px 10px}
+.go:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+.checks{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px}
+.checks h2{margin-top:0}
+.checks ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:64ch}
+.foot{font-size:12.5px;color:var(--muted);max-width:64ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Vinted · men's · natural cloth & proper watches</div>
+    <h1>Quiet Quality Finder</h1>
+    <p class="lede">Each button opens Vinted already searching for proper cloth or a maker's mark, good condition or better, newest first, and nothing over the price on its tag. Nudge any tag up or down and it remembers.</p>
+  </header>
+
+  <div class="ticket">
+    <div class="sizes">
+      <span><b>Collar</b>16½″</span><span><b>Jacket</b>42R</span><span><b>Waist</b>36 short</span><span><b>Shoe</b>UK 8–8½</span>
+    </div>
+    <div class="row-opts">
+      <label><input type="checkbox" id="opt-good" checked> Include "Good" condition</label>
+      <label><input type="checkbox" id="opt-sizes" checked> Use my saved size filters</label>
+    </div>
+    <details id="setup">
+      <summary>Set up size filters (one-off, 2 minutes)</summary>
+      <div class="sizeset">
+        <p>Vinted keeps its sizes as hidden codes, so the page learns them from you. For each row: tap Open, pick Men's and your size in Vinted's filters, then copy the address (or Share → Copy link) and paste it here. Rows you skip still work, just without the size filter.</p>
+        <div id="sizerows"></div>
+      </div>
+    </details>
+  </div>
+
+  <nav class="tabs" id="tabs" aria-label="Categories"></nav>
+  <div id="list"></div>
+
+  <div class="checks">
+    <h2>Before you buy</h2>
+    <ul>
+      <li>Ask for a photo of the composition label if it isn't shown. "Wool" in the title means nothing until the label says 100%.</li>
+      <li>Harris Tweed carries the orb label sewn on the sleeve or inside; no orb, no premium.</li>
+      <li>Jackets: pinch below the top button. A loose third layer floating between cloth and lining means a canvassed front.</li>
+      <li>Ask for pit-to-pit (21–22″ suits you in a jacket) and inside leg for trousers. Old British sizing runs large.</li>
+      <li>Shoes: look at the sole edge for welt stitching and ask how much tread is left. A resole is fine; cracked uppers aren't.</li>
+      <li>Moth: ask the seller to check the underarms and collar of any wool or cashmere.</li>
+      <li>Watches: ask for a photo of the caseback, and of the movement if they can open it, plus whether it runs a full day. An Omega or Rolex at a bargain price is almost always fake.</li>
+      <li>Fountain pens: ask for a close-up of the nib (bent or split tines are costly) and whether the filler draws ink. A perished sac is a cheap, easy fix; a cracked barrel isn't.</li>
+    </ul>
+  </div>
+
+  <p class="foot">Prices are suggested bargain ceilings, not what things are worth. Searches use vinted.co.uk and sort newest first, so the best finds go quickly: check little and often.</p>
+</div>
+
+<script>
+const GROUPS = [
+  {id:"jackets", name:"Jackets", fit:"42 regular.", openText:"tweed jacket"},
+  {id:"winter", name:"Winter coats & body warmers", fit:"Coats in 42–44 so they go over a jacket. Body warmers usually L; ask for pit-to-pit.", openText:"wool overcoat"},
+  {id:"knit", name:"Knitwear", fit:"Usually L. Vintage British knits run big, so ask for a 21–23″ pit-to-pit.", openText:"lambswool jumper"},
+  {id:"shirts", name:"Shirts", fit:"16½″ collar (42 cm). L in casual shirts.", openText:"shirt"},
+  {id:"trousers", name:"Trousers", fit:"36 waist, short leg (about 29–30″). A cheap regular leg can be taken up.", openText:"trousers"},
+  {id:"home", name:"Indoor wear", fit:"Smoking jackets 42R, the same as your jackets. Cardigans L. Gowns in L or XL so they wrap well. Slippers UK 8–8½; sheepskin ones pack down, so take the 8½.", openText:"wool dressing gown"},
+  {id:"shoes", name:"Shoes & boots", fit:"UK 8 to 8½ (EU 42). Old English lasts often fit half a size big.", openText:"leather shoes"},
+  {id:"watches", name:"Watches", noSize:true, ebay:true, fit:"Sellers often don't know what they have. Searching for dial and movement words like \"17 jewels\" or \"Incabloc\" finds watches listed only as \"old watch\".", openText:"watch"},
+  {id:"rings", name:"Signet rings", noSize:true, ebay:true, fit:"Size M to N (about 16.5–17.3 mm inside). Ask for the weight: 5 g or more is a solid ring. A full British hallmark (lion or 375, assay office, date letter) beats a plain 925 stamp.", openText:"signet ring"},
+  {id:"pens", name:"Pens & pencils", noSize:true, ebay:true, fit:"Searching \"14ct nib\" finds old gold-nib pens listed with no maker named. Ask whether the filler takes up ink and for a close-up of the nib.", openText:"vintage fountain pen"}
+];
+const ITEMS = [
+  // jackets & coats
+  ["jackets","Harris Tweed jacket","harris tweed jacket",40,"cloth","Orb label on the sleeve."],
+  ["jackets","Donegal tweed jacket","donegal tweed",35,"cloth","Flecked yarn, often made in Ireland."],
+  ["jackets","Shetland tweed jacket","shetland tweed jacket",30,"cloth","Softer and lighter than Harris."],
+  ["jackets","Waxed cotton jacket","waxed cotton jacket",35,"cloth","Can be rewaxed for a few pounds."],
+  ["jackets","Moleskin jacket","moleskin jacket",30,"cloth","Dense brushed cotton."],
+  ["jackets","Savile Row tailoring","savile row",50,"tailor","Check the inside pocket label."],
+  ["jackets","Bespoke jacket","bespoke jacket",45,"tailor","Look for a tailor's ticket with a name and date."],
+  ["jackets","Gieves & Hawkes","gieves hawkes",50,"label",""],
+  ["jackets","Jaeger","jaeger jacket",30,"label","Older Jaeger used fine wools."],
+  ["jackets","Harrods own label","harrods jacket",40,"label","Your friend's £25 coat territory."],
+  ["jackets","Austin Reed","austin reed jacket",25,"label","Pre-2000s pieces are best."],
+  ["jackets","Holland & Sherry cloth","holland sherry",40,"mill","Cloth name on the inside label."],
+  ["jackets","Loro Piana cloth","loro piana",60,"mill","Often in suits from other tailors."],
+  ["jackets","Dormeuil cloth","dormeuil",40,"mill",""],
+  ["jackets","Scabal cloth","scabal",40,"mill",""],
+  ["jackets","Vitale Barberis Canonico","vitale barberis",35,"mill","Italian mill, very good worsteds."],
+  ["jackets","Fox Brothers flannel","fox brothers",45,"mill","Somerset flannel, the best there is."],
+  ["jackets","Abraham Moon tweed","abraham moon",35,"mill","Yorkshire mill."],
+  ["jackets","Lovat tweed","lovat tweed",35,"mill","Scottish Borders mill."],
+  // winter coats
+  ["winter","Pure wool overcoat","pure wool overcoat",45,"cloth","Check the label says 100% wool."],
+  ["winter","Tweed overcoat","tweed overcoat",45,"cloth","Heavy, warm and rarely seen new."],
+  ["winter","Camel hair coat","camel hair coat",55,"cloth","Proper camel, not camel colour."],
+  ["winter","Cashmere overcoat","cashmere overcoat",65,"cloth","Even a cashmere blend coat is a find under this."],
+  ["winter","Covert coat","covert coat",50,"cloth","Tight twill, four rows of cuff stitching."],
+  ["winter","Crombie-style overcoat","crombie overcoat",55,"cloth","Dark wool, velvet collar on some."],
+  ["winter","British warm","british warm",50,"cloth","Army officers' coat, peaked shoulders."],
+  ["winter","Loden coat","loden coat",45,"cloth","Boiled Austrian wool, lasts decades."],
+  ["winter","Duffle coat, made in England","duffle coat made in england",40,"origin","Horn toggles and leather loops."],
+  ["winter","Wool pea coat","wool pea coat",35,"cloth","Heavy melton wool."],
+  ["winter","Sheepskin coat","sheepskin coat",50,"cloth","Real shearling, warmest there is."],
+  ["winter","Ventile jacket","ventile",45,"cloth","Tightly woven cotton, windproof and showerproof."],
+  ["winter","Aquascutum coat","aquascutum coat",45,"label","Older made-in-England ones are the ones to have."],
+  // body warmers
+  ["winter","Harris Tweed gilet","harris tweed gilet",25,"cloth","Body warmer"],
+  ["winter","Tweed body warmer","tweed body warmer",22,"cloth","Body warmer"],
+  ["winter","Wool gilet","wool gilet",20,"cloth","Body warmer. Check it says 100% wool."],
+  ["winter","Waxed cotton gilet","wax gilet",22,"cloth","Body warmer. Rewax it for a few pounds."],
+  ["winter","Moleskin gilet","moleskin gilet",20,"cloth","Body warmer"],
+  ["winter","Down gilet","down gilet",25,"cloth","Body warmer. Look for goose or duck down on the label."],
+  ["winter","Shearling gilet","shearling gilet",35,"cloth","Body warmer. Real sheepskin, not fleece."],
+  // knitwear
+  ["knit","Lambswool jumper","lambswool jumper",15,"cloth",""],
+  ["knit","Shetland jumper","shetland jumper",18,"cloth","Slightly scratchy; the real thing is."],
+  ["knit","Merino jumper","merino wool jumper",15,"cloth",""],
+  ["knit","Cashmere jumper","cashmere jumper",25,"cloth","Check for moth holes at the cuffs."],
+  ["knit","Camel hair jumper","camel hair jumper",22,"cloth",""],
+  ["knit","Alpaca jumper","alpaca jumper",20,"cloth",""],
+  ["knit","Aran jumper","aran jumper",22,"cloth","Hand-knit Irish ones are heavy and last forever."],
+  ["knit","Fair Isle jumper","fair isle jumper",20,"cloth",""],
+  ["knit","Guernsey / gansey","guernsey jumper",25,"cloth","Tightly knit oiled wool, fisherman's wear."],
+  ["knit","Made in Scotland knit","made in scotland jumper",20,"origin",""],
+  ["knit","Hawick knitwear","hawick",20,"origin","Borders town, home of quality knitting."],
+  ["knit","Johnstons of Elgin","johnstons of elgin",30,"mill",""],
+  // shirts
+  ["shirts","Sea Island cotton shirt","sea island cotton",18,"cloth","The finest cotton there is."],
+  ["shirts","Wool flannel shirt","wool flannel shirt",15,"cloth",""],
+  ["shirts","Linen shirt","100 linen shirt",12,"cloth",""],
+  ["shirts","Jermyn Street shirt","jermyn street shirt",15,"label","The shirtmakers' street; label says so."],
+  ["shirts","Made in England shirt","made in england shirt",15,"origin",""],
+  ["shirts","Wool waistcoat","tweed waistcoat",15,"cloth","Often split from a three-piece."],
+  // trousers
+  ["trousers","Wool flannel trousers","wool flannel trousers",20,"cloth",""],
+  ["trousers","Cavalry twill trousers","cavalry twill",22,"cloth","Steep diagonal rib, very hard-wearing."],
+  ["trousers","Moleskin trousers","moleskin trousers",18,"cloth",""],
+  ["trousers","Corduroy trousers","corduroy trousers",15,"cloth","Wide wale for winter."],
+  ["trousers","Gabardine trousers","gabardine trousers",18,"cloth",""],
+  ["trousers","Tweed trousers","tweed trousers",20,"cloth",""],
+  ["trousers","Selvedge denim","selvedge jeans",25,"cloth","Red-and-white stripe on the inside seam."],
+  // shoes
+  ["shoes","Goodyear welted shoes","goodyear welted",35,"make","Resoleable for decades."],
+  ["shoes","Northampton made","made in northampton",40,"origin","England's shoemaking town."],
+  ["shoes","Made in England brogues","made in england brogues",35,"origin",""],
+  ["shoes","Made in England boots","made in england boots",40,"origin",""],
+  ["shoes","Shell cordovan","shell cordovan",70,"cloth","Rare horsehide; a real find under this."],
+  ["shoes","Suede chukka boots","suede chukka made in england",30,"cloth",""],
+  ["shoes","Full grain leather boots","full grain leather boots",35,"cloth",""],
+  // smoking & house jackets
+  ["home","Velvet smoking jacket","velvet smoking jacket",35,"cloth","Smoking jacket. Silk or cotton velvet, frogging or a shawl collar."],
+  ["home","Quilted smoking jacket","quilted smoking jacket",35,"cloth","Smoking jacket. Quilted silk lapels and cuffs."],
+  ["home","Silk smoking jacket","silk smoking jacket",35,"cloth","Smoking jacket"],
+  ["home","Wool smoking jacket","wool smoking jacket",30,"cloth","Smoking jacket. Warmer than velvet for winter."],
+  ["home","Paisley smoking jacket","paisley smoking jacket",35,"cloth","Smoking jacket. Usually vintage."],
+  ["home","House jacket","house jacket wool",30,"cloth","A smart jacket made for wearing indoors."],
+  ["home","Shawl collar cardigan","shawl collar cardigan wool",22,"cloth","Thick knit, the everyday indoor jacket."],
+  ["home","Cashmere cardigan","cashmere cardigan",25,"cloth","Check the cuffs and elbows for moth."],
+  // dressing gowns
+  ["home","Wool dressing gown","wool dressing gown",30,"cloth","Check the label says 100% wool."],
+  ["home","Tartan wool dressing gown","tartan dressing gown",30,"cloth","Often made in Scotland."],
+  ["home","Cashmere dressing gown","cashmere dressing gown",50,"cloth","Sells for hundreds new."],
+  ["home","Silk dressing gown","silk dressing gown",35,"cloth","Vintage paisley silk is the classic."],
+  ["home","Brushed cotton dressing gown","brushed cotton dressing gown",20,"cloth","Soft flannel, lighter than wool."],
+  ["home","Cotton towelling robe","cotton towelling robe",18,"cloth","Heavy Turkish or Egyptian cotton."],
+  ["home","Made in England dressing gown","made in england dressing gown",30,"origin",""],
+  ["home","Harrods dressing gown","harrods dressing gown",35,"label",""],
+  ["home","Liberty dressing gown","liberty dressing gown",35,"label","Liberty print silk or wool."],
+  ["home","Derek Rose dressing gown","derek rose",40,"label","London nightwear maker since 1926."],
+  // slippers
+  ["home","Sheepskin slippers","sheepskin slippers",18,"cloth","Slippers. Real shearling inside, not fleece."],
+  ["home","Leather slippers","leather slippers",18,"cloth","Slippers. Look for a leather sole."],
+  ["home","Velvet Albert slippers","velvet slippers",25,"cloth","Slippers. Often made in Northampton."],
+  ["home","Felted wool slippers","felted wool slippers",18,"cloth","Slippers. Boiled wool, very warm."],
+  ["home","Made in England slippers","made in england slippers",20,"origin","Slippers"],
+  // watches: dial & movement words
+  ["watches","17 jewels","17 jewels",30,"mech","Printed on old mechanical dials; catches unbranded Swiss finds."],
+  ["watches","21 / 25 jewels","21 jewels",35,"mech","Usually an automatic."],
+  ["watches","Incabloc","incabloc",35,"mech","Swiss shock protection, so a Swiss mechanical movement."],
+  ["watches","Swiss made mechanical","swiss made mechanical",45,"mech",""],
+  ["watches","Hand-wound vintage","hand wind watch",30,"mech","Wound by the crown; simple to service."],
+  ["watches","Silver pocket watch","silver pocket watch",45,"mech","Check for hallmarks inside the case."],
+  // watches: makers
+  ["watches","Smiths","smiths watch",40,"label","British-made; Everest and De Luxe models are sought after."],
+  ["watches","Vintage Seiko automatic","seiko automatic vintage",40,"mech","Look for 6309, 7009 or 6R15 on the caseback."],
+  ["watches","Seiko 5","seiko 5 automatic",30,"mech","The 7S26 movement runs for decades."],
+  ["watches","Orient automatic","orient automatic",35,"mech","In-house movements, very good value."],
+  ["watches","Tissot vintage","tissot vintage",50,"mech",""],
+  ["watches","Certina","certina",45,"label","DS shock system, underrated."],
+  ["watches","Oris vintage","oris vintage",45,"mech","Old Oris pin-lever pieces sell cheaply."],
+  ["watches","Longines vintage","longines vintage",90,"mech","Ask for movement photos; the parts are valuable even if it needs a service."],
+  ["watches","Hamilton vintage","hamilton vintage",70,"mech",""],
+  ["watches","Vostok / Poljot / Raketa","vostok",25,"mech","Soviet movements, tough and cheap. Try Poljot and Raketa too."],
+  ["watches","HMT","hmt watch",20,"mech","Indian hand-wound, based on Citizen calibres."],
+  // watches: good quartz
+  ["watches","Seiko Grand / King Quartz","seiko quartz vintage",45,"quartz","Early high-accuracy quartz from the 1970s."],
+  ["watches","Citizen Eco-Drive","citizen eco drive",25,"quartz","Solar, so no battery changes."],
+  ["watches","Seiko solar","seiko solar",25,"quartz",""],
+  ["watches","Junghans","junghans",60,"quartz","German; radio-controlled quartz and Max Bill designs."],
+  ["watches","Swiss quartz","swiss quartz watch",35,"quartz","Tissot, Certina and Longines quartz are well made."],
+  // watches: for the bench
+  ["watches","Spares or repairs","watch spares repairs",15,"spares","Non-runners for you to service at the bench."],
+  ["watches","Watch movement","watch movement",15,"spares","Loose movements for practice and parts."],
+  // signet rings
+  ["rings","Hallmarked silver signet","hallmarked silver signet ring",30,"cloth","Look for the lion mark inside the band."],
+  ["rings","Sterling silver signet, size M","silver signet ring size m",25,"cloth","Also try size N."],
+  ["rings","Heavy silver signet","heavy silver signet ring",35,"cloth","Ask for the weight in grams."],
+  ["rings","Vintage engraved signet","vintage engraved signet ring",30,"cloth","Half-engraved leaf patterns are classic 1960s–70s."],
+  ["rings","Oval signet, plain face","oval signet ring silver",25,"cloth","A plain face can be engraved with your initials."],
+  ["rings","9ct gold signet","9ct gold signet ring",120,"cloth","Gold sells by weight; ask the grams and check scrap value first."],
+  ["rings","Onyx signet","onyx signet ring silver",25,"cloth","Check the stone isn't chipped or loose."],
+  // fountain pens
+  ["pens","14ct gold nib","14ct nib fountain pen",25,"pen","Catches unbranded vintage pens with gold nibs."],
+  ["pens","Parker 51","parker 51",35,"pen","The classic. Hooded nib, writes for decades."],
+  ["pens","Parker 61","parker 61",25,"pen","Arrow inlay on the hood; underrated."],
+  ["pens","Parker Duofold","parker duofold vintage",40,"pen","Made in England; check the barrel for cracks."],
+  ["pens","Conway Stewart","conway stewart",35,"pen","British; lovely marbled celluloid."],
+  ["pens","Onoto","onoto pen",40,"pen","British plunger-filler, early 1900s onward."],
+  ["pens","Swan (Mabie Todd)","swan fountain pen",35,"pen","Often flexible gold nibs."],
+  ["pens","Sheaffer vintage","sheaffer vintage fountain pen",30,"pen","White dot on the cap; Snorkels are a fun repair."],
+  ["pens","Waterman vintage","waterman vintage fountain pen",30,"pen",""],
+  ["pens","Pelikan","pelikan fountain pen",50,"pen","Piston filler; M200 and M400 are the ones to want."],
+  ["pens","Lamy 2000","lamy 2000",45,"pen","Plain black Bauhaus design, gold nib."],
+  ["pens","Fountain pen job lot","fountain pen job lot",20,"spares","Old pens to restore at the bench; sacs are cheap to replace."],
+  // mechanical pencils
+  ["pens","Yard-O-Led","yard o led",45,"pencil","British, hallmarked silver; refills hold years of lead."],
+  ["pens","Sampson Mordan","sampson mordan",40,"pencil","Victorian silver propelling pencils."],
+  ["pens","Silver propelling pencil","silver propelling pencil",30,"pencil","Look for hallmarks on the barrel."],
+  ["pens","Rotring 600 / 800","rotring 600",25,"pencil","All-metal drafting pencil; good for technical drawing."],
+  ["pens","Caran d'Ache Ecridor","caran d ache ecridor",30,"pencil","Swiss, engine-turned metal."],
+  ["pens","Parker 51 pencil","parker 51 pencil",20,"pencil","Pairs with a 51 pen."],
+  ["pens","Lamy 2000 pencil","lamy 2000 pencil",30,"pencil",""]
+];
+
+const store = {
+  get(k,d){try{const v=localStorage.getItem("qqf:"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("qqf:"+k,JSON.stringify(v))}catch(e){}}
+};
+let prices = store.get("prices",{});
+let sizeParams = store.get("sizes",{});
+let tab = store.get("tab","all");
+const optGood = document.getElementById("opt-good");
+const optSizes = document.getElementById("opt-sizes");
+optGood.checked = store.get("good",true);
+optSizes.checked = store.get("useSizes",true);
+
+function priceOf(it){return prices[it[2]] ?? it[3]}
+function ebayUrl(text, price, spares){
+  const p = new URLSearchParams();
+  p.set("_nkw", text);
+  if(price) p.set("_udhi", price);
+  p.set("LH_PrefLoc","1");
+  p.set("_sop","10");
+  if(spares) p.set("LH_ItemCondition","7000");
+  return "https://www.ebay.co.uk/sch/i.html?"+p.toString();
+}
+function linksFor(it, g){
+  const pr = priceOf(it);
+  if(!g.ebay) return `<a class="go" data-k="v" target="_blank" rel="noopener" href="${buildUrl(it[2],pr,g.id)}">Search</a>`;
+  return `<a class="go" data-k="v" target="_blank" rel="noopener" href="${buildUrl(it[2],pr,g.id)}">Vinted</a>`+
+    `<a class="go" data-k="e" target="_blank" rel="noopener" href="${ebayUrl(it[2],pr,it[4]==="spares")}">eBay</a>`+
+    (it[4]==="spares"||!["watches","pens"].includes(g.id)?"":`<a class="go alt" data-k="s" target="_blank" rel="noopener" href="${ebayUrl(it[2],Math.round(pr*0.6),true)}">eBay spares</a>`);
+}
+function buildUrl(text, price, group, withSizes=true){
+  const p = new URLSearchParams();
+  p.set("search_text", text);
+  if(price) { p.set("price_to", price); p.set("currency","GBP"); }
+  p.set("order","newest_first");
+  ["6","1","2"].concat(optGood.checked?["3"]:[]).forEach(s=>p.append("status_ids[]",s));
+  const sp = sizeParams[group];
+  if(withSizes && optSizes.checked && sp){
+    (sp.catalog||[]).forEach(c=>p.append("catalog[]",c));
+    (sp.size||[]).forEach(s=>p.append("size_ids[]",s));
+  }
+  return "https://www.vinted.co.uk/catalog?"+p.toString();
+}
+
+function renderTabs(){
+  const t = document.getElementById("tabs");
+  t.innerHTML = "";
+  [{id:"all",name:"All"}].concat(GROUPS).forEach(g=>{
+    const b=document.createElement("button");
+    b.type="button"; b.textContent=g.name; b.setAttribute("aria-pressed", tab===g.id);
+    b.onclick=()=>{tab=g.id;store.set("tab",tab);renderTabs();renderList();};
+    t.appendChild(b);
+  });
+}
+function renderList(){
+  const list=document.getElementById("list"); list.innerHTML="";
+  GROUPS.filter(g=>tab==="all"||tab===g.id).forEach(g=>{
+    const s=document.createElement("section");
+    s.innerHTML=`<h2>${g.name}</h2><p class="fit">${g.fit}${sizeParams[g.id]?" Size filter on.":""}</p>`;
+    ITEMS.filter(i=>i[0]===g.id).forEach(it=>{
+      const row=document.createElement("div"); row.className="item";
+      const kindLabel={cloth:"",tailor:"tailoring",label:"old label",mill:"cloth mill",origin:"where made",make:"construction",mech:"mechanical",quartz:"quartz",spares:"for repair",pen:"fountain pen",pencil:"pencil"}[it[4]];
+      row.innerHTML=`<div class="name">${it[1]}${kindLabel?`<span class="kind">${kindLabel}</span>`:""}</div>
+        <div class="look">${it[5]||""}</div>
+        <div class="right">
+          <div class="tag" aria-label="Price ceiling"><button type="button" class="step" aria-label="Lower ceiling">−</button><span class="v">£${priceOf(it)}</span><button type="button" class="step" aria-label="Raise ceiling">+</button></div>
+          <div class="btns">${linksFor(it,g)}</div>
+        </div>`;
+      const [minus,plus]=row.querySelectorAll(".step");
+      const upd=d=>{prices[it[2]]=Math.max(5,priceOf(it)+d);store.set("prices",prices);
+        row.querySelector(".v").textContent="£"+priceOf(it);
+        row.querySelector(".btns").innerHTML=linksFor(it,g);};
+      minus.onclick=()=>upd(-5); plus.onclick=()=>upd(5);
+      s.appendChild(row);
+    });
+    list.appendChild(s);
+  });
+}
+function renderSizeRows(){
+  const box=document.getElementById("sizerows"); box.innerHTML="";
+  GROUPS.filter(g=>!g.noSize).forEach(g=>{
+    const sp=sizeParams[g.id];
+    const d=document.createElement("div"); d.className="sz";
+    d.innerHTML=`<div class="sz-head"><strong>${g.name}</strong><span class="state ${sp?"on":"off"}">${sp?"size filter saved ✓":"not set"}</span></div>
+      <div class="sz-line">
+        <a class="btn" target="_blank" rel="noopener" href="${buildUrl(g.openText,null,g.id,false)}">Open</a>
+        <input id="sz-${g.id}" type="url" inputmode="url" placeholder="Paste the Vinted link here" aria-label="Vinted link for ${g.name}">
+        <button type="button" class="btn">${sp?"Clear":"Save"}</button>
+      </div>`;
+    const inp=d.querySelector("input"), btn=d.querySelector("button");
+    btn.onclick=()=>{
+      if(sp && !inp.value.trim()){delete sizeParams[g.id];store.set("sizes",sizeParams);renderSizeRows();renderList();return;}
+      try{
+        const u=new URL(inp.value.trim());
+        const size=u.searchParams.getAll("size_ids[]"), catalog=u.searchParams.getAll("catalog[]");
+        if(!size.length){inp.value="";inp.placeholder="No size found in that link. Pick a size in Vinted's filters first.";return;}
+        sizeParams[g.id]={size,catalog};store.set("sizes",sizeParams);renderSizeRows();renderList();
+      }catch(e){inp.value="";inp.placeholder="That isn't a link. Copy the full Vinted address.";}
+    };
+    box.appendChild(d);
+  });
+}
+optGood.onchange=()=>{store.set("good",optGood.checked);renderList();};
+optSizes.onchange=()=>{store.set("useSizes",optSizes.checked);renderList();};
+renderTabs(); renderList(); renderSizeRows();
+</script>
+
+</body></html>

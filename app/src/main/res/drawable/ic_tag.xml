@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- a swing tag on its string -->
+    <path android:strokeColor="#F3EEDD" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M40,34 C46,30 52,32 50,42" />
+    <path android:fillColor="#F3EEDD"
+        android:pathData="M44,46 L54,38 L74,38 L74,70 L54,70 L44,62 Z" />
+    <path android:fillColor="#2F6440"
+        android:pathData="M51,50 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
+    <path android:strokeColor="#3A3325" android:strokeWidth="1.4" android:strokeLineCap="round"
+        android:pathData="M58,50 L69,50 M58,56 L69,56 M58,62 L65,62" />
+</vector>

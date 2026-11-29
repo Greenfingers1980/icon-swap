@@ -198,6 +198,32 @@ final class Deco {
         return n == 0 ? 0 : (float) hit / n;
     }
 
+    /** The Finder icon: a gold swing tag on its string. */
+    static Bitmap finderIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(goldShader(s * 0.3f, s * 0.3f, s * 0.7f, s * 0.7f));
+        Path tag = new Path();
+        tag.moveTo(s * 0.33f, s * 0.47f);
+        tag.lineTo(s * 0.43f, s * 0.37f);
+        tag.lineTo(s * 0.67f, s * 0.37f);
+        tag.lineTo(s * 0.67f, s * 0.65f);
+        tag.lineTo(s * 0.43f, s * 0.65f);
+        tag.lineTo(s * 0.33f, s * 0.55f);
+        tag.close();
+        cv.drawPath(tag, g);
+        Paint hole = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hole.setColor(Color.parseColor("#141117"));
+        cv.drawCircle(s * 0.41f, s * 0.51f, s * 0.025f, hole);
+        hole.setStrokeWidth(Math.max(1.5f, s * 0.014f));
+        cv.drawLine(s * 0.48f, s * 0.46f, s * 0.62f, s * 0.46f, hole);
+        cv.drawLine(s * 0.48f, s * 0.52f, s * 0.62f, s * 0.52f, hole);
+        cv.drawLine(s * 0.48f, s * 0.58f, s * 0.57f, s * 0.58f, hole);
+        return out;
+    }
+
     /** The Notebook icon: a gold fountain-pen nib. */
     static Bitmap notebookIcon(Context c, int s) {
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);

@@ -83,3 +83,9 @@ where available). Fonts under the SIL OFL / Apache 2.0 licences included in `ass
 **4.3:** the Notebook keeps writing in the background (screen off or another app open), with a
 notification to see the page or stop. **Export:** *Send .md to Claude to check* shares the page as a
 Markdown file straight to the Claude app with a request to check it; or share / save it to Downloads.
+
+### Quality Finder (4.4)
+
+The Quiet Quality Finder page as its own app (own icon in any launcher, and in J Lewis Home's
+All apps). Price tags and size filters are remembered on the phone; Vinted and eBay buttons open
+their apps.
