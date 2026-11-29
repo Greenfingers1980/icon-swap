@@ -137,7 +137,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onDestroy() { super.onDestroy(); try { unregisterReceiver(pkgChanged); } catch (Exception ignored) {} }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume(); refresh(); GuardService.sync(this); }
 
     /** Pressing Home while already home closes overlays, then goes to the first page. */
     @Override protected void onNewIntent(Intent i) {
@@ -1147,6 +1147,7 @@ public class HomeActivity extends Activity {
             pk.add(HomeStore.BHI);
             pk.add(HomeStore.CLEAN);
             pk.add(HomeStore.TIDY);
+            pk.add(HomeStore.TIMERS);
             runOnUiThread(() -> {
                 allPkgs.clear();
                 allPkgs.addAll(pk);
@@ -1209,7 +1210,8 @@ public class HomeActivity extends Activity {
                 "Clean Sweep (empty deleted stuff for good)",
                 "App Tidy (fewer apps)",
                 usual ? "Swipe: finger right for the next page" : "Swipe: finger left for the next page (the usual way)",
-                "How to add a home page"};
+                "How to add a home page",
+                "App Timers (daily limits for shopping apps)"};
         new AlertDialog.Builder(this)
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
@@ -1233,6 +1235,7 @@ public class HomeActivity extends Activity {
                                     .setPositiveButton("OK", null)
                                     .show();
                             break;
+                        case 10: HomeStore.launch(this, HomeStore.TIMERS); break;
                     }
                 })
                 .show();

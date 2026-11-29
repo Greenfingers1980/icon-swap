@@ -198,6 +198,44 @@ final class Deco {
         return n == 0 ? 0 : (float) hit / n;
     }
 
+    /** The App Timers icon: a gold hourglass. */
+    static Bitmap timersIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(goldShader(s * 0.35f, s * 0.3f, s * 0.65f, s * 0.7f));
+        float cx = s / 2f, top = s * 0.33f, bot = s * 0.67f, w = s * 0.13f, neck = s * 0.018f;
+        cv.drawRect(cx - w * 1.25f, top - s * 0.025f, cx + w * 1.25f, top, g);
+        cv.drawRect(cx - w * 1.25f, bot, cx + w * 1.25f, bot + s * 0.025f, g);
+        Paint o = new Paint(Paint.ANTI_ALIAS_FLAG);
+        o.setStyle(Paint.Style.STROKE);
+        o.setStrokeWidth(s * 0.018f);
+        o.setShader(goldShader(s * 0.35f, s * 0.3f, s * 0.65f, s * 0.7f));
+        Path glass = new Path();
+        glass.moveTo(cx - w, top);
+        glass.lineTo(cx + w, top);
+        glass.lineTo(cx + neck, s / 2f);
+        glass.lineTo(cx + w, bot);
+        glass.lineTo(cx - w, bot);
+        glass.lineTo(cx - neck, s / 2f);
+        glass.close();
+        cv.drawPath(glass, o);
+        Path sand = new Path();
+        sand.moveTo(cx - w * 0.75f, bot - s * 0.005f);
+        sand.lineTo(cx + w * 0.75f, bot - s * 0.005f);
+        sand.lineTo(cx, bot - s * 0.08f);
+        sand.close();
+        cv.drawPath(sand, g);
+        Path topSand = new Path();
+        topSand.moveTo(cx - w * 0.55f, top + s * 0.05f);
+        topSand.lineTo(cx + w * 0.55f, top + s * 0.05f);
+        topSand.lineTo(cx, s / 2f - s * 0.01f);
+        topSand.close();
+        cv.drawPath(topSand, g);
+        return out;
+    }
+
     /** The App Tidy icon: a grid of gold tiles with gaps — fewer apps. */
     static Bitmap tidyIcon(Context c, int s) {
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);

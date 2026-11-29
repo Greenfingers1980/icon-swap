@@ -64,3 +64,10 @@ size, flags several apps doing the same job, and lists other password apps to mo
   outline and the one under your finger lights up; the drop lands exactly where you let go.
 - **Folders:** drop an app onto another to make a folder; drop more onto it to add. Tap to open,
   tap the name to rename, drag an app out to take it out.
+
+### App Timers (4.1)
+
+A daily allowance for apps you choose (AliExpress, Vinted, eBay and Temu are picked for you if
+installed): one shared pot of minutes, or a limit per app. One-minute warning; then the app is
+covered by *Time's up* and you're sent home until midnight, with one "5 more minutes" a day.
+Needs Usage access and Display over other apps; runs as a quiet background service.
