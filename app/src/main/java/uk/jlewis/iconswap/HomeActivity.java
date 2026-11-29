@@ -6,21 +6,31 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.DragEvent;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -29,7 +39,6 @@ import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
-import android.widget.ScrollView;
 import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -46,30 +55,38 @@ public class HomeActivity extends Activity {
     private static final int COLS = 4;
 
     private FrameLayout root;
-    private ScrollView gridScroll;
-    private boolean waitingForLayout;
-    private LinearLayout top;
+    private Pager pager;
+    private LinearLayout dots, dock, drawer;
     private TextView removeBar;
-
-    /** What's being dragged and where from. */
-    private static final class DragInfo {
-        final String pkg, from;
-        final View source;
-        boolean moved, dropped;
-        DragInfo(String pkg, String from, View source) { this.pkg = pkg; this.from = from; this.source = source; }
-    }
-    private DragInfo dragging;
-    private float drawerDragX = Float.NaN, drawerDragY;
-    private LinearLayout grid, dock, drawer;
+    private FrameLayout folderOverlay;
     private EditText search;
     private DrawerAdapter drawerAdapter;
     private final List<String> allPkgs = new ArrayList<>();
     private final List<String> shownPkgs = new ArrayList<>();
+    private final List<GridArea> grids = new ArrayList<>();
     private GestureDetector swipe;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    /** What's being dragged and where from. from = home / dock / drawer / folder. */
+    private static final class DragInfo {
+        final String item, from;
+        final View source;
+        int page = -1, idx = -1;
+        String folder;
+        boolean moved, dropped;
+        DragInfo(String item, String from, View source) { this.item = item; this.from = from; this.source = source; }
+    }
+    private DragInfo dragging;
+    private float overlayDragX = Float.NaN, overlayDragY;
 
     private final BroadcastReceiver pkgChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { loadAllApps(); refresh(); }
     };
+
+    private SharedPreferences hp() { return getSharedPreferences("home", MODE_PRIVATE); }
+
+    /** +1: finger right = next page (as asked). -1: the usual way round. */
+    private int dir() { return hp().getBoolean("swipe_usual", false) ? -1 : 1; }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -79,29 +96,30 @@ public class HomeActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
 
+        swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onFling(MotionEvent a, MotionEvent z, float vx, float vy) {
+                if (a == null) return false;
+                if (vy < -700 && Math.abs(vy) > Math.abs(vx) * 1.5f && z.getY() < a.getY() - dp(60)) { openDrawer(); return true; }
+                return false;
+            }
+        });
+
         root = new FrameLayout(this);
         root.addView(buildHome());
         root.addView(buildDrawer());
+        root.addView(buildFolderOverlay());
         root.addView(buildRemoveBar());
         root.setOnDragListener(this::onRootDrag);
         root.setOnApplyWindowInsetsListener((v, ins) -> {
             int top = ins.getSystemWindowInsetTop(), bottom = ins.getSystemWindowInsetBottom();
             root.getChildAt(0).setPadding(0, top, 0, bottom);
             drawer.setPadding(dp(16), top + dp(12), dp(16), bottom);
+            folderOverlay.setPadding(0, top, 0, bottom);
             removeBar.setPadding(dp(16), top, dp(16), 0);
             removeBar.getLayoutParams().height = top + dp(72);
             return ins.consumeSystemWindowInsets();
         });
         setContentView(root);
-
-        swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onFling(MotionEvent a, MotionEvent z, float vx, float vy) {
-                if (a == null) return false;
-                if (vy < -600 && Math.abs(vy) > Math.abs(vx)) { openDrawer(); return true; }
-                return false;
-            }
-        });
 
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -110,10 +128,9 @@ public class HomeActivity extends Activity {
         f.addDataScheme("package");
         registerReceiver(pkgChanged, f);
 
-        android.content.SharedPreferences hp = getSharedPreferences("home", MODE_PRIVATE);
-        if (!hp.getBoolean("bhi_added", false)) {
+        if (!hp().getBoolean("bhi_added", false)) {
             HomeStore.add(this, "home", HomeStore.BHI);
-            hp.edit().putBoolean("bhi_added", true).apply();
+            hp().edit().putBoolean("bhi_added", true).apply();
         }
         loadAllApps();
     }
@@ -122,42 +139,34 @@ public class HomeActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); refresh(); }
 
-    /** Pressing Home while already home closes the app list. */
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeDrawer(); }
+    /** Pressing Home while already home closes overlays, then goes to the first page. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (drawer.getVisibility() == View.VISIBLE || folderOverlay.getVisibility() == View.VISIBLE) { closeDrawer(); closeFolder(); }
+        else pager.go(0, true);
+    }
 
-    @Override public void onBackPressed() { closeDrawer(); }
+    @Override public void onBackPressed() { closeDrawer(); closeFolder(); }
 
-    // ------------------------------------------------------------------ home
+    // ------------------------------------------------------------------ layout
 
     private View buildHome() {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.VERTICAL);
-        top.setGravity(Gravity.CENTER_HORIZONTAL);
-        top.setPadding(dp(24), dp(18), dp(24), dp(10));
-        top.setOnLongClickListener(v -> { settings(); return true; });
-        col.addView(top);
+        pager = new Pager(this);
+        col.addView(pager, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        ScrollView sv = new ScrollView(this);
-        gridScroll = sv;
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setFillViewport(true);
-        grid = new LinearLayout(this);
-        grid.setOnLongClickListener(v -> { settings(); return true; });
-        grid.setOnDragListener((v, e) -> onAreaDrag(e, "home"));
-        grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setPadding(dp(8), 0, dp(8), dp(8));
-        sv.addView(grid);
-        col.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        dots = new LinearLayout(this);
+        dots.setGravity(Gravity.CENTER);
+        col.addView(dots, new LinearLayout.LayoutParams(-1, dp(14)));
 
         TextView handle = new TextView(this);
         handle.setText("︿  All apps");
         handle.setGravity(Gravity.CENTER);
         handle.setTextSize(15);
         handle.setTypeface(Deco.text(this));
-        handle.setMinHeight(dp(40));
+        handle.setMinHeight(dp(36));
         shadow(handle);
         handle.setOnClickListener(v -> openDrawer());
         handle.setOnTouchListener((v, e) -> { swipe.onTouchEvent(e); return false; });
@@ -170,21 +179,24 @@ public class HomeActivity extends Activity {
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, dp(84));
         dlp.setMargins(dp(12), 0, dp(12), dp(10));
         dock.setBackground(Deco.dock(this));
-        dock.setOnTouchListener((v, e) -> swipe.onTouchEvent(e));
-        dock.setOnDragListener((v, e) -> onAreaDrag(e, "dock"));
+        dock.setOnTouchListener((v, e) -> { swipe.onTouchEvent(e); return true; });
+        dock.setOnDragListener((v, e) -> onDockAreaDrag(e));
         col.addView(dock, dlp);
-
-        sv.setOnTouchListener((v, e) -> { swipe.onTouchEvent(e); return false; });
         return col;
     }
 
-    private void buildTop() {
-        top.removeAllViews();
-        boolean dial = !"digital".equals(getSharedPreferences("home", MODE_PRIVATE).getString("clock", "dial"));
+    /** Clock, date and BHI line: the top of the first page. */
+    private View buildTop() {
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setGravity(Gravity.CENTER_HORIZONTAL);
+        top.setPadding(dp(24), dp(14), dp(24), dp(4));
+        top.setOnLongClickListener(v -> { settings(); return true; });
+        boolean dial = !"digital".equals(hp().getString("clock", "dial"));
         View clock;
         if (dial) {
             DialClock d = new DialClock(this);
-            int size = Math.min(dp(230), Math.round(getResources().getDisplayMetrics().widthPixels * 0.6f));
+            int size = Math.min(dp(220), Math.round(getResources().getDisplayMetrics().widthPixels * 0.56f));
             top.addView(d, new LinearLayout.LayoutParams(size, size));
             clock = d;
         } else {
@@ -207,14 +219,14 @@ public class HomeActivity extends Activity {
         TextClock date = new TextClock(this);
         date.setFormat24Hour("EEEE d MMMM");
         date.setFormat12Hour("EEEE d MMMM");
-        date.setTextSize(22);
+        date.setTextSize(21);
         date.setTypeface(Deco.slender(this));
         date.setGravity(Gravity.CENTER);
-        date.setPadding(0, dp(dial ? 10 : 0), 0, 0);
+        date.setPadding(0, dp(dial ? 8 : 0), 0, 0);
         shadow(date);
         top.addView(date);
 
-        if (getSharedPreferences("home", MODE_PRIVATE).getBoolean("bhi_line", true)) {
+        if (hp().getBoolean("bhi_line", true)) {
             String last = BhiActivity.lastStudied(this);
             TextView g = new TextView(this);
             g.setText("BHI  ·  Lesson " + BhiActivity.lesson(this) + "  ·  Session " + BhiActivity.session(this)
@@ -222,95 +234,142 @@ public class HomeActivity extends Activity {
             g.setTextSize(14);
             g.setTypeface(Deco.text(this));
             g.setGravity(Gravity.CENTER);
-            g.setMinHeight(dp(40));
-            g.setPadding(dp(14), dp(6), dp(14), dp(6));
+            g.setMinHeight(dp(36));
+            g.setPadding(dp(14), dp(4), dp(14), dp(4));
             shadow(g);
             g.setTextColor(Deco.GOLD_LIGHT);
             g.setOnClickListener(v -> HomeStore.launch(this, HomeStore.BHI));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.topMargin = dp(4);
-            top.addView(g, lp);
+            top.addView(g, new LinearLayout.LayoutParams(-2, -2));
         }
+        return top;
     }
 
     private void refresh() {
-        buildTop();
-        List<String> home = HomeStore.home(this), dk = HomeStore.dock(this);
-        grid.removeAllViews();
-        List<String> slots = HomeStore.slots(this);
-        boolean cleaned = false;
-        for (int i = 0; i < slots.size(); i++)
-            if (!slots.get(i).isEmpty() && !HomeStore.installed(this, slots.get(i))) { slots.set(i, ""); cleaned = true; }
-        if (cleaned) HomeStore.saveSlots(this, slots);
-        List<String> shown = new ArrayList<>();
-        for (String p : slots) if (!p.isEmpty() && HomeStore.installed(this, p)) shown.add(p);
-        boolean hintDismissed = getSharedPreferences("home", MODE_PRIVATE).getBoolean("hint_off", false);
-        if (shown.isEmpty() && dk.isEmpty() && !hintDismissed) {
-            TextView hint = new TextView(this);
-            hint.setText("Swipe up or tap All apps, then press and hold an app to put it here or in the bottom row.\n\n(Tap to hide this.)");
-            hint.setOnClickListener(v -> {
-                getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("hint_off", true).apply();
-                refresh();
-            });
-            hint.setTextSize(16);
-            hint.setPadding(dp(16), dp(24), dp(16), 0);
-            shadow(hint);
-            grid.addView(hint);
-        }
-        // enough rows to fill the screen, plus any already used further down
-        int cellH = dp(104);
-        int viewH = gridScroll.getHeight();
-        if (viewH == 0 && !waitingForLayout) {
-            waitingForLayout = true;
-            gridScroll.post(() -> { waitingForLayout = false; refresh(); });
-        }
-        int fitRows = Math.max(1, (viewH - grid.getPaddingBottom()) / cellH);
-        int usedRows = (slots.size() + COLS - 1) / COLS;
-        int rows = Math.max(fitRows, usedRows);
-        if (rows == usedRows && !slots.isEmpty() && HomeStore.firstEmpty(slots) >= slots.size()) rows++; // always a free row
-        LinearLayout row = null;
-        for (int i = 0; i < rows * COLS; i++) {
-            if (i % COLS == 0) {
-                row = new LinearLayout(this);
-                row.setWeightSum(COLS);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, cellH));
+        if (dragging != null) return;
+        int pages = HomeStore.pages(this);
+        // drop empty pages at the end (never the first)
+        while (pages > 1 && isEmpty(pages - 1)) { HomeStore.deletePage(this, pages - 1); pages--; }
+        settleOverflow();
+        pages = HomeStore.pages(this);
+
+        grids.clear();
+        List<View> pageViews = new ArrayList<>();
+        for (int pg = 0; pg <= pages; pg++) { // one spare blank page at the end, for dragging onto
+            GridArea g = new GridArea(this, pg);
+            grids.add(g);
+            if (pg == 0) {
+                LinearLayout first = new LinearLayout(this);
+                first.setOrientation(LinearLayout.VERTICAL);
+                first.addView(buildTop());
+                first.addView(g, new LinearLayout.LayoutParams(-1, 0, 1f));
+                pageViews.add(first);
+            } else {
+                pageViews.add(g);
             }
-            String p = i < slots.size() ? slots.get(i) : "";
-            View v = !p.isEmpty() && HomeStore.installed(this, p) ? cell(p, "home", true, i) : emptySpace(i);
-            row.addView(v, new LinearLayout.LayoutParams(0, -1, 1f));
+            fillGrid(g);
         }
+        pager.setPages(pageViews, pages);
+        drawDots();
 
         dock.removeAllViews();
         int n = 0;
-        for (String p : dk) {
+        for (String p : HomeStore.dock(this)) {
             if (!HomeStore.installed(this, p)) continue;
-            dock.addView(cell(p, "dock", false), new LinearLayout.LayoutParams(0, -1, 1f));
+            View c = cell(p, "dock", false);
+            final String pk = p;
+            c.setOnDragListener((v, e) -> onDockCellDrag(v, e, pk));
+            dock.addView(c, new LinearLayout.LayoutParams(0, -1, 1f));
             n++;
         }
         dock.setWeightSum(Math.max(n, 4));
         if (drawerAdapter != null) drawerAdapter.notifyDataSetChanged();
     }
 
-    private View cell(String pkg, String where, boolean withLabel) { return cell(pkg, where, withLabel, -1); }
-
-    /** An empty space on the home screen that an app can be dropped into. */
-    private View emptySpace(int idx) {
-        View v = new View(this);
-        v.setOnLongClickListener(x -> { settings(); return true; });
-        v.setOnDragListener((x, e) -> onCellDrag(x, e, null, "home", idx));
-        return v;
+    private boolean isEmpty(int page) {
+        for (String s : HomeStore.slots(this, page)) if (!s.isEmpty()) return false;
+        return true;
     }
 
-    private View cell(String pkg, String where, boolean withLabel, int idx) {
+    /** If a page holds more than fits (e.g. the clock got bigger), move the extras onwards. */
+    private void settleOverflow() {
+        for (int pg = 0; pg < HomeStore.pages(this); pg++) {
+            int cap = HomeStore.cap(this, pg);
+            List<String> sl = HomeStore.slots(this, pg);
+            if (sl.size() <= cap) continue;
+            List<String> extra = new ArrayList<>();
+            for (int i = cap; i < sl.size(); i++) if (!sl.get(i).isEmpty()) extra.add(sl.get(i));
+            HomeStore.saveSlots(this, pg, new ArrayList<>(sl.subList(0, cap)));
+            int next = pg + 1;
+            if (!extra.isEmpty() && next >= HomeStore.pages(this)) HomeStore.setPages(this, next + 1);
+            if (!extra.isEmpty()) {
+                List<String> nx = HomeStore.slots(this, next);
+                for (String x : extra) HomeStore.put(nx, HomeStore.firstEmpty(nx), x);
+                HomeStore.saveSlots(this, next, nx);
+            }
+        }
+    }
+
+    private void fillGrid(GridArea g) {
+        g.removeAllViews();
+        List<String> sl = HomeStore.slots(this, g.page);
+        boolean cleaned = false;
+        for (int i = 0; i < sl.size(); i++) {
+            String item = sl.get(i);
+            if (item.isEmpty()) continue;
+            if (HomeStore.isFolder(item) && HomeStore.folderApps(this, HomeStore.folderId(item)).isEmpty()) { sl.set(i, ""); cleaned = true; continue; }
+            if (!HomeStore.installed(this, item)) { sl.set(i, ""); cleaned = true; continue; }
+            View c = cell(item, "home", true);
+            c.setTag(i);
+            final int idx = i;
+            c.setOnLongClickListener(v -> { startDrag(c, (ImageView) ((ViewGroup) c).getChildAt(0), item, "home", g.page, idx, null); return true; });
+            g.addView(c);
+        }
+        if (cleaned) HomeStore.saveSlots(this, g.page, sl);
+    }
+
+    /** Called when a page's grid knows how many spaces it has. */
+    void onCapacity(int page, int cap) {
+        if (HomeStore.cap(this, page) != cap) {
+            HomeStore.setCap(this, page, cap);
+            handler.post(this::refresh);
+        }
+    }
+
+    private void drawDots() {
+        dots.removeAllViews();
+        int n = pager.realPages;
+        if (n <= 1) return;
+        int cur = Math.min(pager.current, n - 1);
+        for (int i = 0; i < n; i++) {
+            View d = new View(this);
+            boolean on = i == cur;
+            d.setBackground(Ui.box(this, on ? Deco.GOLD : Color.argb(140, 255, 255, 255), 0, 99));
+            int sz = dp(on ? 8 : 6);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sz, sz);
+            lp.setMargins(dp(5), 0, dp(5), 0);
+            dots.addView(d, lp);
+        }
+        // order the dots so the next page's dot sits on the side it comes from
+        if (dir() > 0) {
+            List<View> vs = new ArrayList<>();
+            for (int i = 0; i < dots.getChildCount(); i++) vs.add(dots.getChildAt(i));
+            dots.removeAllViews();
+            for (int i = vs.size() - 1; i >= 0; i--) dots.addView(vs.get(i));
+        }
+    }
+
+    // ------------------------------------------------------------------ cells
+
+    private View cell(String item, String where, boolean withLabel) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER);
         ImageView iv = new ImageView(this);
-        iv.setImageDrawable(HomeStore.icon(this, pkg));
+        iv.setImageDrawable(HomeStore.isFolder(item) ? folderIcon(HomeStore.folderId(item)) : HomeStore.icon(this, item));
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int s = dp(58);
+        int s = dp(56);
         c.addView(iv, new LinearLayout.LayoutParams(s, s));
-        String label = HomeStore.label(this, pkg);
+        String label = HomeStore.label(this, item);
         c.setContentDescription(label);
         if (withLabel) {
             TextView t = new TextView(this);
@@ -323,19 +382,610 @@ public class HomeActivity extends Activity {
             shadow(t);
             c.addView(t, new LinearLayout.LayoutParams(-1, -2));
         }
-        c.setOnClickListener(v -> open(pkg));
-        c.setOnLongClickListener(v -> { startDrag(c, iv, pkg, where); return true; });
-        if (!where.equals("drawer")) c.setOnDragListener((v, e) -> onCellDrag(v, e, pkg, where, idx));
+        c.setOnClickListener(v -> {
+            if (HomeStore.isFolder(item)) openFolder(HomeStore.folderId(item));
+            else open(item);
+        });
+        c.setOnLongClickListener(v -> { startDrag(c, iv, item, where, -1, -1, null); return true; });
         return c;
+    }
+
+    /** A folder: dark glass disc, gold ring, up to four little icons. */
+    private Drawable folderIcon(String id) {
+        int s = dp(56) * 2;
+        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.argb(200, 16, 13, 20));
+        float r = s / 2f - 2;
+        cv.drawCircle(s / 2f, s / 2f, r, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(s * 0.035f);
+        p.setShader(Deco.goldShader(0, 0, s, s));
+        cv.drawCircle(s / 2f, s / 2f, r - s * 0.02f, p);
+        List<String> apps = HomeStore.folderApps(this, id);
+        float t = s * 0.27f, gap = s * 0.05f, x0 = s / 2f - t - gap / 2f;
+        for (int i = 0; i < Math.min(4, apps.size()); i++) {
+            Drawable d = HomeStore.icon(this, apps.get(i));
+            int x = Math.round(x0 + (i % 2) * (t + gap)), y = Math.round(x0 + (i / 2) * (t + gap));
+            d.setBounds(x, y, Math.round(x + t), Math.round(y + t));
+            d.draw(cv);
+        }
+        return new BitmapDrawable(getResources(), b);
     }
 
     private void open(String pkg) {
         if (!HomeStore.launch(this, pkg)) Toast.makeText(this, "That app can't be opened.", Toast.LENGTH_SHORT).show();
     }
 
+    // ------------------------------------------------------------------ folders
+
+    private String openFolderId;
+    private LinearLayout folderCard;
+
+    private View buildFolderOverlay() {
+        folderOverlay = new FrameLayout(this);
+        folderOverlay.setBackgroundColor(Color.argb(150, 0, 0, 0));
+        folderOverlay.setVisibility(View.GONE);
+        folderOverlay.setOnClickListener(v -> closeFolder());
+        folderOverlay.setOnDragListener((v, e) -> {
+            if (dragging == null || folderOverlay.getVisibility() != View.VISIBLE) return false;
+            if (e.getAction() == DragEvent.ACTION_DRAG_STARTED) return true;
+            if (e.getAction() == DragEvent.ACTION_DRAG_LOCATION) {
+                if (Float.isNaN(overlayDragX)) { overlayDragX = e.getX(); overlayDragY = e.getY(); }
+                else if (Math.hypot(e.getX() - overlayDragX, e.getY() - overlayDragY) > dp(28)) {
+                    dragging.moved = true;
+                    closeFolder();
+                }
+            }
+            return true;
+        });
+        folderCard = new LinearLayout(this);
+        folderCard.setOrientation(LinearLayout.VERTICAL);
+        folderCard.setPadding(dp(18), dp(16), dp(18), dp(18));
+        folderCard.setBackground(Deco.dock(this));
+        folderCard.setClickable(true);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        lp.setMargins(dp(22), 0, dp(22), 0);
+        folderOverlay.addView(folderCard, lp);
+        return folderOverlay;
+    }
+
+    private void openFolder(String id) {
+        openFolderId = id;
+        folderCard.removeAllViews();
+        TextView name = new TextView(this);
+        name.setText(HomeStore.folderName(this, id));
+        name.setTextSize(22);
+        name.setTypeface(Deco.display(this));
+        name.setTextColor(Deco.GOLD);
+        name.setGravity(Gravity.CENTER);
+        name.setMinHeight(dp(44));
+        name.setOnClickListener(v -> renameFolder(id));
+        folderCard.addView(name);
+        TextView hint = new TextView(this);
+        hint.setText("Tap the name to rename. Drag an app out to take it out.");
+        hint.setTextSize(12.5f);
+        hint.setTypeface(Deco.text(this));
+        hint.setTextColor(Color.argb(170, 243, 221, 164));
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, 0, 0, dp(10));
+        folderCard.addView(hint);
+
+        List<String> apps = HomeStore.folderApps(this, id);
+        LinearLayout row = null;
+        for (int i = 0; i < apps.size(); i++) {
+            if (i % COLS == 0) {
+                row = new LinearLayout(this);
+                row.setWeightSum(COLS);
+                folderCard.addView(row, new LinearLayout.LayoutParams(-1, dp(100)));
+            }
+            String pkg = apps.get(i);
+            View c = cell(pkg, "folder", true);
+            c.setOnClickListener(v -> { closeFolder(); open(pkg); });
+            c.setOnLongClickListener(v -> {
+                startDrag(c, (ImageView) ((ViewGroup) c).getChildAt(0), pkg, "folder", -1, -1, id);
+                return true;
+            });
+            row.addView(c, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        folderOverlay.setAlpha(0f);
+        folderOverlay.setVisibility(View.VISIBLE);
+        folderOverlay.animate().alpha(1f).setDuration(150).start();
+    }
+
+    private void closeFolder() {
+        if (folderOverlay.getVisibility() != View.VISIBLE) return;
+        folderOverlay.setVisibility(View.GONE);
+        openFolderId = null;
+    }
+
+    private void renameFolder(String id) {
+        EditText in = Ui.input(this, "Folder name");
+        in.setText(HomeStore.folderName(this, id));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(dp(20), dp(8), dp(20), 0);
+        wrap.addView(in);
+        new AlertDialog.Builder(this)
+                .setTitle("Name this folder")
+                .setView(wrap)
+                .setPositiveButton("Save", (d, w) -> {
+                    HomeStore.setFolderName(this, id, in.getText().toString());
+                    refresh();
+                    if (openFolderId != null) openFolder(id);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ the pager
+
+    /** Holds the home pages side by side; swipe to move between them. */
+    final class Pager extends FrameLayout {
+        final List<View> pages = new ArrayList<>();
+        int current, realPages = 1;
+        private float downX, downY, offset;
+        private boolean dragging2;
+        private VelocityTracker vt;
+        private final int slop;
+
+        Pager(Context c) {
+            super(c);
+            slop = ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        void setPages(List<View> views, int real) {
+            removeAllViews();
+            pages.clear();
+            pages.addAll(views);
+            realPages = real;
+            for (View v : views) addView(v, new LayoutParams(-1, -1));
+            current = Math.min(current, real - 1);
+            offset = 0;
+            position(false);
+        }
+
+        /** Highest page reachable: the spare blank page only while dragging an app. */
+        int maxPage() { return dragging != null ? pages.size() - 1 : realPages - 1; }
+
+        void go(int page, boolean animate) {
+            current = Math.max(0, Math.min(page, maxPage()));
+            offset = 0;
+            position(animate);
+            drawDots();
+        }
+
+        private void position(boolean animate) {
+            float w = getWidth();
+            for (int i = 0; i < pages.size(); i++) {
+                // dir +1 (finger right = next): the next page waits on the LEFT
+                float x = -dir() * (i - current) * w + offset;
+                View v = pages.get(i);
+                if (animate) v.animate().translationX(x).setDuration(220).start();
+                else { v.animate().cancel(); v.setTranslationX(x); }
+            }
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) { super.onSizeChanged(w, h, ow, oh); position(false); }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent e) {
+            swipe.onTouchEvent(e);
+            return super.dispatchTouchEvent(e);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX(); downY = e.getY(); dragging2 = false;
+                    if (vt != null) vt.recycle();
+                    vt = VelocityTracker.obtain();
+                    vt.addMovement(e);
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = e.getX() - downX, dy = e.getY() - downY;
+                    if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.2f) { dragging2 = true; downX = e.getX(); return true; }
+                    return false;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (vt == null) vt = VelocityTracker.obtain();
+            vt.addMovement(e);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!dragging2) return true;
+                    offset = e.getX() - downX;
+                    // resist at the ends
+                    int target = current + dir() * (offset > 0 ? 1 : -1);
+                    if (target < 0 || target > maxPage()) offset *= 0.3f;
+                    position(false);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    vt.computeCurrentVelocity(1000);
+                    float v = vt.getXVelocity();
+                    int next = current;
+                    if (Math.abs(offset) > getWidth() / 4f || Math.abs(v) > 900) {
+                        float sign = Math.abs(offset) > dp(10) ? Math.signum(offset) : Math.signum(v);
+                        next = current + (sign > 0 ? dir() : -dir());
+                    }
+                    dragging2 = false;
+                    go(next, true);
+                    return true;
+            }
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ the grid
+
+    /**
+     * One page's grid. The spaces stretch to fill the page right down to the
+     * bottom row; while you drag, every space shows its outline and the one
+     * under your finger lights up.
+     */
+    final class GridArea extends ViewGroup {
+        final int page;
+        int rows = 1, hover = -1;
+        boolean outlines;
+        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Runnable edgeFlip;
+        private int edgeSide;
+
+        GridArea(Context c, int page) {
+            super(c);
+            this.page = page;
+            setWillNotDraw(false);
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeWidth(dp(1));
+            line.setColor(Color.argb(110, 243, 221, 164));
+            line.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(5), dp(4)}, 0));
+            fill.setColor(Color.argb(70, 212, 175, 95));
+            setPadding(dp(6), dp(4), dp(6), dp(4));
+            setOnLongClickListener(v -> { settings(); return true; });
+            setOnDragListener(this::onDrag);
+        }
+
+        int cap() { return rows * COLS; }
+        float cellW() { return (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) COLS; }
+        float cellH() { return (getHeight() - getPaddingTop() - getPaddingBottom()) / (float) rows; }
+
+        int indexAt(float x, float y) {
+            int col = (int) ((x - getPaddingLeft()) / cellW()), row = (int) ((y - getPaddingTop()) / cellH());
+            col = Math.max(0, Math.min(COLS - 1, col));
+            row = Math.max(0, Math.min(rows - 1, row));
+            return row * COLS + col;
+        }
+
+        RectF cellRect(int i) {
+            float l = getPaddingLeft() + (i % COLS) * cellW(), t = getPaddingTop() + (i / COLS) * cellH();
+            return new RectF(l, t, l + cellW(), t + cellH());
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            int W = MeasureSpec.getSize(w), H = MeasureSpec.getSize(h);
+            setMeasuredDimension(W, H);
+            int usable = H - getPaddingTop() - getPaddingBottom();
+            rows = Math.max(1, usable / dp(92));
+            int cw = (int) ((W - getPaddingLeft() - getPaddingRight()) / (float) COLS), ch = usable / rows;
+            for (int i = 0; i < getChildCount(); i++)
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
+            if (H > 0) onCapacity(page, cap());
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            for (int i = 0; i < getChildCount(); i++) {
+                View c = getChildAt(i);
+                int idx = (Integer) c.getTag();
+                if (idx >= cap()) { c.layout(0, 0, 0, 0); continue; }
+                RectF rc = cellRect(idx);
+                c.layout(Math.round(rc.left), Math.round(rc.top), Math.round(rc.left) + c.getMeasuredWidth(), Math.round(rc.top) + c.getMeasuredHeight());
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            if (!outlines) return;
+            float in = dp(5), rad = dp(16);
+            for (int i = 0; i < cap(); i++) {
+                RectF r = cellRect(i);
+                r.inset(in, in);
+                if (i == hover) c.drawRoundRect(r, rad, rad, fill);
+                c.drawRoundRect(r, rad, rad, line);
+            }
+        }
+
+        private void cancelEdge() { if (edgeFlip != null) handler.removeCallbacks(edgeFlip); edgeFlip = null; edgeSide = 0; }
+
+        private boolean onDrag(View v, DragEvent e) {
+            if (dragging == null) return false;
+            switch (e.getAction()) {
+                case DragEvent.ACTION_DRAG_STARTED:
+                    outlines = true; invalidate();
+                    return true;
+                case DragEvent.ACTION_DRAG_LOCATION: {
+                    int i = indexAt(e.getX(), e.getY());
+                    if (i != hover) { hover = i; invalidate(); }
+                    if (!(dragging.from.equals("home") && dragging.page == page && dragging.idx == i)) dragging.moved = true;
+                    // hold near an edge to move to the page on that side
+                    int side = e.getX() < dp(28) ? -1 : e.getX() > getWidth() - dp(28) ? 1 : 0;
+                    if (side != edgeSide) {
+                        cancelEdge();
+                        if (side != 0) {
+                            edgeSide = side;
+                            edgeFlip = () -> {
+                                // the page on the left is "next" when dir() = +1
+                                int target = pager.current + (side < 0 ? dir() : -dir());
+                                if (target >= 0 && target <= pager.maxPage()) { pager.go(target, true); dragging.moved = true; }
+                                edgeFlip = null; edgeSide = 0;
+                            };
+                            handler.postDelayed(edgeFlip, 550);
+                        }
+                    }
+                    return true;
+                }
+                case DragEvent.ACTION_DRAG_EXITED:
+                    hover = -1; invalidate(); cancelEdge();
+                    return true;
+                case DragEvent.ACTION_DROP: {
+                    cancelEdge();
+                    int i = indexAt(e.getX(), e.getY());
+                    hover = -1;
+                    if (dragging.from.equals("home") && dragging.page == page && dragging.idx == i) return true; // let go where it started
+                    dragging.dropped = true;
+                    dropOnHome(page, i);
+                    return true;
+                }
+                case DragEvent.ACTION_DRAG_ENDED:
+                    cancelEdge();
+                    outlines = false; hover = -1; invalidate();
+                    return true;
+            }
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ drag and drop
+
+    private View buildRemoveBar() {
+        removeBar = new TextView(this);
+        removeBar.setText("✕   Drop here to remove");
+        removeBar.setTextSize(17);
+        removeBar.setTypeface(Deco.text(this));
+        removeBar.setTextColor(Deco.GOLD_LIGHT);
+        removeBar.setGravity(Gravity.CENTER);
+        removeBar.setBackgroundColor(Color.argb(200, 16, 13, 20));
+        removeBar.setVisibility(View.GONE);
+        removeBar.setLayoutParams(new FrameLayout.LayoutParams(-1, dp(72), Gravity.TOP));
+        removeBar.setOnDragListener((v, e) -> {
+            if (dragging == null) return false;
+            switch (e.getAction()) {
+                case DragEvent.ACTION_DRAG_STARTED: return true;
+                case DragEvent.ACTION_DRAG_ENTERED:
+                    dragging.moved = true;
+                    removeBar.setBackgroundColor(Color.argb(230, 150, 40, 30));
+                    return true;
+                case DragEvent.ACTION_DRAG_EXITED:
+                    removeBar.setBackgroundColor(Color.argb(200, 16, 13, 20));
+                    return true;
+                case DragEvent.ACTION_DROP:
+                    dragging.dropped = true;
+                    takeOut(dragging);
+                    if (HomeStore.isFolder(dragging.item) && dragging.from.equals("home"))
+                        HomeStore.deleteFolder(this, HomeStore.folderId(dragging.item));
+                    return true;
+            }
+            return true;
+        });
+        return removeBar;
+    }
+
+    private void startDrag(View cellView, ImageView icon, String item, String from, int page, int idx, String folder) {
+        DragInfo d = new DragInfo(item, from, cellView);
+        d.page = page; d.idx = idx; d.folder = folder;
+        dragging = d;
+        overlayDragX = Float.NaN;
+        cellView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        android.content.ClipData data = android.content.ClipData.newPlainText("app", item);
+        boolean ok = cellView.startDragAndDrop(data, new View.DragShadowBuilder(icon), null, 0);
+        if (!ok) { dragging = null; menu(cellView, item, from); return; }
+        if (!from.equals("drawer")) {
+            removeBar.setBackgroundColor(Color.argb(200, 16, 13, 20));
+            removeBar.setVisibility(View.VISIBLE);
+            if (!from.equals("folder")) cellView.setAlpha(0.3f);
+        }
+    }
+
+    /** The root sees every drag end: tidy up, or show the menu after a press-and-hold. */
+    private boolean onRootDrag(View v, DragEvent e) {
+        if (dragging == null) return false;
+        if (e.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+            DragInfo d = dragging;
+            dragging = null;
+            removeBar.setVisibility(View.GONE);
+            d.source.setAlpha(1f);
+            if (!d.dropped && !d.moved && d.source.isAttachedToWindow()) {
+                v.post(() -> menu(d.source, d.item, d.from));
+            } else {
+                v.post(this::refresh);
+            }
+        }
+        return true;
+    }
+
+    /** Takes the dragged thing out of wherever it came from (without deleting a folder it lands in). */
+    private void takeOut(DragInfo d) {
+        switch (d.from) {
+            case "home": {
+                List<String> sl = HomeStore.slots(this, d.page);
+                if (d.idx < sl.size() && sl.get(d.idx).equals(d.item)) { sl.set(d.idx, ""); HomeStore.saveSlots(this, d.page, sl); }
+                break;
+            }
+            case "dock": HomeStore.remove(this, "dock", d.item); break;
+            case "folder": HomeStore.removeFromFolder(this, d.folder, d.item); break;
+        }
+    }
+
+    /** Something was dropped on space `idx` of home page `page`. */
+    private void dropOnHome(int page, int idx) {
+        DragInfo d = dragging;
+        if (page >= HomeStore.pages(this)) HomeStore.setPages(this, page + 1); // landed on the spare page
+        List<String> sl = HomeStore.slots(this, page);
+        String occupant = idx < sl.size() ? sl.get(idx) : "";
+        if (occupant.equals(d.item)) return;
+
+        if (occupant.isEmpty()) {
+            takeOutForMove(d);
+            sl = HomeStore.slots(this, page);
+            HomeStore.put(sl, idx, d.item);
+            HomeStore.saveSlots(this, page, sl);
+            return;
+        }
+        boolean draggedIsFolder = HomeStore.isFolder(d.item);
+        if (HomeStore.isFolder(occupant) && !draggedIsFolder) { // into an existing folder
+            String id = HomeStore.folderId(occupant);
+            if (id.equals(d.folder)) return;
+            takeOutForMove(d);
+            List<String> apps = HomeStore.folderApps(this, id);
+            if (!apps.contains(d.item)) apps.add(d.item);
+            HomeStore.saveFolder(this, id, apps);
+            return;
+        }
+        if (!draggedIsFolder) { // app on app: make a folder
+            takeOutForMove(d);
+            sl = HomeStore.slots(this, page);
+            List<String> apps = new ArrayList<>();
+            apps.add(occupant);
+            apps.add(d.item);
+            HomeStore.put(sl, idx, HomeStore.newFolder(this, apps));
+            HomeStore.saveSlots(this, page, sl);
+            Toast.makeText(this, "Folder made — tap it, then tap its name to rename.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // a folder dropped on an app: swap them
+        if (d.from.equals("home")) {
+            List<String> src = HomeStore.slots(this, d.page);
+            src.set(d.idx, occupant);
+            HomeStore.saveSlots(this, d.page, src);
+            sl = HomeStore.slots(this, page);
+            HomeStore.put(sl, idx, d.item);
+            HomeStore.saveSlots(this, page, sl);
+        }
+    }
+
+    /** Remove from the old place before putting it somewhere new. */
+    private void takeOutForMove(DragInfo d) {
+        if (d.from.equals("drawer")) {
+            // already on the home screen somewhere? move that one instead of adding a copy
+            int[] at = HomeStore.find(this, d.item);
+            if (at != null) {
+                List<String> sl = HomeStore.slots(this, at[0]);
+                sl.set(at[1], "");
+                HomeStore.saveSlots(this, at[0], sl);
+            }
+            String f = HomeStore.folderOf(this, d.item);
+            if (f != null) HomeStore.removeFromFolder(this, f, d.item);
+            HomeStore.remove(this, "dock", d.item);
+            return;
+        }
+        takeOut(d);
+    }
+
+    private boolean onDockCellDrag(View v, DragEvent e, String targetPkg) {
+        if (dragging == null) return false;
+        boolean self = targetPkg.equals(dragging.item) && dragging.from.equals("dock");
+        switch (e.getAction()) {
+            case DragEvent.ACTION_DRAG_STARTED: return true;
+            case DragEvent.ACTION_DRAG_ENTERED:
+                if (!self) { dragging.moved = true; v.setBackground(Ui.box(this, Color.argb(60, 212, 175, 95), Deco.GOLD, 18)); }
+                return true;
+            case DragEvent.ACTION_DRAG_EXITED:
+            case DragEvent.ACTION_DRAG_ENDED:
+                v.setBackground(null);
+                return true;
+            case DragEvent.ACTION_DROP:
+                v.setBackground(null);
+                if (self) return true;
+                dragging.dropped = true;
+                dropOnDock(targetPkg);
+                return true;
+        }
+        return true;
+    }
+
+    private boolean onDockAreaDrag(DragEvent e) {
+        if (dragging == null) return false;
+        switch (e.getAction()) {
+            case DragEvent.ACTION_DRAG_STARTED: return true;
+            case DragEvent.ACTION_DRAG_ENTERED:
+                if (!dragging.from.equals("dock")) dragging.moved = true;
+                return true;
+            case DragEvent.ACTION_DROP:
+                dragging.dropped = true;
+                dropOnDock(null);
+                return true;
+        }
+        return true;
+    }
+
+    /** Bottom row: insert at targetPkg's place, or swap with it when the row is full. */
+    private void dropOnDock(String targetPkg) {
+        DragInfo d = dragging;
+        if (HomeStore.isFolder(d.item)) {
+            Toast.makeText(this, "Folders live on the home screen, not the bottom row.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<String> dk = HomeStore.dock(this);
+        if (d.from.equals("dock")) {
+            int a = dk.indexOf(d.item), b = targetPkg == null ? dk.size() - 1 : dk.indexOf(targetPkg);
+            if (a < 0 || b < 0) return;
+            dk.remove(a);
+            dk.add(b, d.item);
+            HomeStore.save(this, "dock", dk);
+            return;
+        }
+        dk.remove(d.item);
+        if (dk.size() >= HomeStore.DOCK_MAX) {
+            if (targetPkg == null) {
+                Toast.makeText(this, "The bottom row is full — drop it onto an app there to swap.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            int ti = dk.indexOf(targetPkg);
+            if (ti < 0) return;
+            takeOutForMove(d);
+            dk = HomeStore.dock(this);
+            dk.remove(d.item);
+            ti = dk.indexOf(targetPkg);
+            dk.set(ti, d.item);
+            HomeStore.save(this, "dock", dk);
+            // the app it replaced goes where the dragged one came from (or the first free space)
+            if (d.from.equals("home") && d.page >= 0) {
+                List<String> sl = HomeStore.slots(this, d.page);
+                HomeStore.put(sl, d.idx, targetPkg);
+                HomeStore.saveSlots(this, d.page, sl);
+            } else {
+                HomeStore.add(this, "home", targetPkg);
+            }
+            return;
+        }
+        takeOutForMove(d);
+        dk = HomeStore.dock(this);
+        int at = targetPkg == null ? dk.size() : Math.max(0, dk.indexOf(targetPkg));
+        dk.add(Math.min(at, dk.size()), d.item);
+        HomeStore.save(this, "dock", dk);
+    }
+
     // ------------------------------------------------------------------ menu
 
     private void menu(View anchor, String pkg, String where) {
+        if (HomeStore.isFolder(pkg)) { folderMenu(anchor, HomeStore.folderId(pkg)); return; }
         PopupMenu m = new PopupMenu(this, anchor);
         boolean inHome = HomeStore.home(this).contains(pkg), inDock = HomeStore.dock(this).contains(pkg);
         m.getMenu().add(0, 1, 0, "Change icon");
@@ -344,9 +994,13 @@ public class HomeActivity extends Activity {
         if (where.equals("drawer")) {
             if (!inHome) m.getMenu().add(0, 4, 0, "Add to home screen");
             if (!inDock) m.getMenu().add(0, 5, 0, "Add to bottom row");
+        } else if (where.equals("folder")) {
+            m.getMenu().add(0, 10, 0, "Take out of folder");
         } else {
-            m.getMenu().add(0, 6, 0, where.equals("dock") ? "Move left" : "Move earlier");
-            m.getMenu().add(0, 7, 0, where.equals("dock") ? "Move right" : "Move later");
+            if (where.equals("dock")) {
+                m.getMenu().add(0, 6, 0, "Move left");
+                m.getMenu().add(0, 7, 0, "Move right");
+            }
             if (where.equals("home") && !inDock) m.getMenu().add(0, 5, 0, "Move to bottom row");
             if (where.equals("dock") && !inHome) m.getMenu().add(0, 4, 0, "Move to home screen");
             m.getMenu().add(0, 8, 0, "Remove from here");
@@ -375,11 +1029,39 @@ public class HomeActivity extends Activity {
                 case 6: HomeStore.move(this, where, pkg, -1); break;
                 case 7: HomeStore.move(this, where, pkg, 1); break;
                 case 8: HomeStore.remove(this, where, pkg); break;
+                case 10: {
+                    String f = HomeStore.folderOf(this, pkg);
+                    if (f != null) { HomeStore.removeFromFolder(this, f, pkg); HomeStore.add(this, "home", pkg); }
+                    closeFolder();
+                    break;
+                }
                 case 9:
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
                     break;
             }
             refresh();
+            return true;
+        });
+        m.show();
+    }
+
+    private void folderMenu(View anchor, String id) {
+        PopupMenu m = new PopupMenu(this, anchor);
+        m.getMenu().add(0, 1, 0, "Open");
+        m.getMenu().add(0, 2, 0, "Rename folder");
+        m.getMenu().add(0, 3, 0, "Empty folder onto the home screen");
+        m.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1: openFolder(id); break;
+                case 2: renameFolder(id); break;
+                case 3: {
+                    List<String> apps = HomeStore.folderApps(this, id);
+                    HomeStore.remove(this, "home", "folder:" + id);
+                    for (String a : apps) HomeStore.add(this, "home", a);
+                    refresh();
+                    break;
+                }
+            }
             return true;
         });
         m.show();
@@ -418,8 +1100,8 @@ public class HomeActivity extends Activity {
             if (dragging == null || drawer.getVisibility() != View.VISIBLE) return false;
             if (e.getAction() == android.view.DragEvent.ACTION_DRAG_STARTED) return true;
             if (e.getAction() == android.view.DragEvent.ACTION_DRAG_LOCATION) {
-                if (Float.isNaN(drawerDragX)) { drawerDragX = e.getX(); drawerDragY = e.getY(); }
-                else if (Math.hypot(e.getX() - drawerDragX, e.getY() - drawerDragY) > dp(28)) {
+                if (Float.isNaN(overlayDragX)) { overlayDragX = e.getX(); overlayDragY = e.getY(); }
+                else if (Math.hypot(e.getX() - overlayDragX, e.getY() - overlayDragY) > dp(28)) {
                     dragging.moved = true;
                     closeDrawer();
                 }
@@ -510,182 +1192,11 @@ public class HomeActivity extends Activity {
         }
     }
 
-    // ------------------------------------------------------------------ drag and drop
-
-    private View buildRemoveBar() {
-        removeBar = new TextView(this);
-        removeBar.setText("✕   Drop here to remove");
-        removeBar.setTextSize(17);
-        removeBar.setTypeface(Deco.text(this));
-        removeBar.setTextColor(Deco.GOLD_LIGHT);
-        removeBar.setGravity(Gravity.CENTER);
-        removeBar.setBackgroundColor(Color.argb(200, 16, 13, 20));
-        removeBar.setVisibility(View.GONE);
-        removeBar.setLayoutParams(new FrameLayout.LayoutParams(-1, dp(72), Gravity.TOP));
-        removeBar.setOnDragListener((v, e) -> {
-            if (dragging == null) return false;
-            switch (e.getAction()) {
-                case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
-                case android.view.DragEvent.ACTION_DRAG_ENTERED:
-                    dragging.moved = true;
-                    removeBar.setBackgroundColor(Color.argb(230, 150, 40, 30));
-                    return true;
-                case android.view.DragEvent.ACTION_DRAG_EXITED:
-                    removeBar.setBackgroundColor(Color.argb(200, 16, 13, 20));
-                    return true;
-                case android.view.DragEvent.ACTION_DROP:
-                    dragging.dropped = true;
-                    HomeStore.remove(this, dragging.from, dragging.pkg);
-                    return true;
-            }
-            return true;
-        });
-        return removeBar;
-    }
-
-    private void startDrag(View cellView, ImageView icon, String pkg, String where) {
-        dragging = new DragInfo(pkg, where, cellView);
-        drawerDragX = Float.NaN;
-        cellView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-        android.content.ClipData data = android.content.ClipData.newPlainText("app", pkg);
-        boolean ok = cellView.startDragAndDrop(data, new View.DragShadowBuilder(icon), null, 0);
-        if (!ok) { dragging = null; menu(cellView, pkg, where); return; }
-        if (!where.equals("drawer")) {
-            removeBar.setBackgroundColor(Color.argb(200, 16, 13, 20));
-            removeBar.setVisibility(View.VISIBLE);
-            cellView.setAlpha(0.3f);
-        }
-    }
-
-    /** The root sees every drag end, so it tidies up and shows the menu for a press-and-hold. */
-    private boolean onRootDrag(View v, android.view.DragEvent e) {
-        if (dragging == null) return false;
-        if (e.getAction() == android.view.DragEvent.ACTION_DRAG_ENDED) {
-            DragInfo d = dragging;
-            dragging = null;
-            removeBar.setVisibility(View.GONE);
-            d.source.setAlpha(1f);
-            if (!d.dropped && !d.moved && d.source.isAttachedToWindow()) {
-                v.post(() -> menu(d.source, d.pkg, d.from));
-            } else {
-                v.post(this::refresh);
-            }
-        }
-        return true;
-    }
-
-    private boolean onCellDrag(View v, android.view.DragEvent e, String targetPkg, String targetWhere, int idx) {
-        if (dragging == null) return false;
-        boolean self = targetPkg != null && targetPkg.equals(dragging.pkg) && targetWhere.equals(dragging.from);
-        switch (e.getAction()) {
-            case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
-            case android.view.DragEvent.ACTION_DRAG_ENTERED:
-                if (!self) {
-                    dragging.moved = true;
-                    v.setBackground(Ui.box(this, Color.argb(60, 212, 175, 95), Deco.GOLD, 18));
-                }
-                return true;
-            case android.view.DragEvent.ACTION_DRAG_EXITED:
-            case android.view.DragEvent.ACTION_DRAG_ENDED:
-                v.setBackground(null);
-                return true;
-            case android.view.DragEvent.ACTION_DROP:
-                v.setBackground(null);
-                if (self) return true; // let go where it started: show the menu
-                dragging.dropped = true;
-                place(dragging.pkg, dragging.from, targetWhere, targetPkg, idx);
-                return true;
-        }
-        return true;
-    }
-
-    /** Dropping on an empty part of the home screen or bottom row adds it at the end. */
-    private boolean onAreaDrag(android.view.DragEvent e, String where) {
-        if (dragging == null) return false;
-        switch (e.getAction()) {
-            case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
-            case android.view.DragEvent.ACTION_DRAG_ENTERED:
-                if (!where.equals(dragging.from)) dragging.moved = true;
-                return true;
-            case android.view.DragEvent.ACTION_DROP:
-                if (where.equals(dragging.from)) {
-                    if (where.equals("dock")) { // dropped in a gap of the bottom row: move to the end
-                        List<String> l = HomeStore.list(this, where);
-                        if (l.remove(dragging.pkg)) { l.add(dragging.pkg); HomeStore.save(this, where, l); }
-                        dragging.dropped = dragging.moved = true;
-                    }
-                    return true;
-                }
-                dragging.dropped = true;
-                place(dragging.pkg, dragging.from, where, null, where.equals("home") ? HomeStore.firstEmpty(HomeStore.slots(this)) : -1);
-                return true;
-        }
-        return true;
-    }
-
-    /** Puts pkg where it was dropped: a home space (idx) or the bottom row (at targetPkg, or the end). */
-    private void place(String pkg, String from, String to, String targetPkg, int idx) {
-        List<String> slots = HomeStore.slots(this);
-        List<String> dk = HomeStore.dock(this);
-
-        if (to.equals("home")) {
-            if (idx < 0) idx = HomeStore.firstEmpty(slots);
-            String occupant = idx < slots.size() ? slots.get(idx) : "";
-            if (occupant.equals(pkg)) return;
-            int old = slots.indexOf(pkg);
-            if (from.equals("home")) {
-                HomeStore.put(slots, idx, pkg);
-                if (old >= 0) slots.set(old, occupant); // swap (or leave a gap)
-            } else {
-                if (old >= 0) slots.set(old, "");
-                HomeStore.put(slots, idx, pkg);
-                if (!occupant.isEmpty()) {
-                    int di = dk.indexOf(pkg);
-                    if (from.equals("dock") && di >= 0) dk.set(di, occupant); // swap with the bottom row
-                    else HomeStore.put(slots, HomeStore.firstEmpty(slots), occupant);
-                } else if (from.equals("dock")) {
-                    dk.remove(pkg);
-                }
-            }
-            HomeStore.saveSlots(this, slots);
-            HomeStore.save(this, "dock", dk);
-            return;
-        }
-
-        // to the bottom row
-        if (from.equals("dock")) {
-            int a = dk.indexOf(pkg), b = targetPkg == null ? dk.size() - 1 : dk.indexOf(targetPkg);
-            if (a < 0 || b < 0) return;
-            dk.remove(a);
-            dk.add(b, pkg);
-            HomeStore.save(this, "dock", dk);
-            return;
-        }
-        dk.remove(pkg);
-        int homeAt = slots.indexOf(pkg);
-        if (dk.size() >= HomeStore.DOCK_MAX) {
-            if (targetPkg == null) {
-                Toast.makeText(this, "The bottom row is full — drop it onto an app there to swap.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            int ti = dk.indexOf(targetPkg);
-            if (ti < 0) return;
-            dk.set(ti, pkg);
-            if (homeAt >= 0) slots.set(homeAt, targetPkg);           // swap places
-            else HomeStore.put(slots, HomeStore.firstEmpty(slots), targetPkg);
-        } else {
-            int at = targetPkg == null ? dk.size() : Math.max(0, dk.indexOf(targetPkg));
-            dk.add(Math.min(at, dk.size()), pkg);
-            if (homeAt >= 0) slots.set(homeAt, "");
-        }
-        HomeStore.saveSlots(this, slots);
-        HomeStore.save(this, "dock", dk);
-    }
-
     // ------------------------------------------------------------------ settings
 
     private void settings() {
-        android.content.SharedPreferences hp = getSharedPreferences("home", MODE_PRIVATE);
+        SharedPreferences hp = hp();
+        boolean usual = hp.getBoolean("swipe_usual", false);
         boolean dial = !"digital".equals(hp.getString("clock", "dial"));
         boolean bhiLine = hp.getBoolean("bhi_line", true);
         String[] items = {
@@ -696,7 +1207,9 @@ public class HomeActivity extends Activity {
                 "Put the BHI icon back on the home screen",
                 "Change wallpaper",
                 "Clean Sweep (empty deleted stuff for good)",
-                "App Tidy (fewer apps)"};
+                "App Tidy (fewer apps)",
+                usual ? "Swipe: finger right for the next page" : "Swipe: finger left for the next page (the usual way)",
+                "How to add a home page"};
         new AlertDialog.Builder(this)
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
@@ -712,6 +1225,14 @@ public class HomeActivity extends Activity {
                             break;
                         case 6: HomeStore.launch(this, HomeStore.CLEAN); break;
                         case 7: HomeStore.launch(this, HomeStore.TIDY); break;
+                        case 8: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
+                        case 9:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Adding a home page")
+                                    .setMessage("Press and hold an app, drag it to the edge of the screen and hold it there for a moment. A new blank page slides in — drop the app on it.\n\nA page disappears by itself once it's empty.")
+                                    .setPositiveButton("OK", null)
+                                    .show();
+                            break;
                     }
                 })
                 .show();

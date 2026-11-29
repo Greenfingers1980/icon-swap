@@ -29,7 +29,17 @@ final class HomeStore {
     private static SharedPreferences p(Context c) { return c.getSharedPreferences("home", Context.MODE_PRIVATE); }
 
     // ---- home screen spaces: position i holds an app or "" for a gap ----
-    static List<String> slots(Context c) {
+    static List<String> slots(Context c) { return slots(c, 0); }
+
+    private static String cellsKey(int page) { return page == 0 ? "cells" : "cells_" + page; }
+
+    static List<String> slots(Context c, int page) {
+        if (page > 0) {
+            String s = p(c).getString(cellsKey(page), "");
+            List<String> out = new ArrayList<>();
+            if (!s.isEmpty()) out.addAll(Arrays.asList(s.split(",", -1)));
+            return out;
+        }
         String s = p(c).getString("cells", null);
         List<String> out = new ArrayList<>();
         if (s == null) { // first run of the grid: lay the old list out in order
@@ -41,10 +51,74 @@ final class HomeStore {
         return out;
     }
 
-    static void saveSlots(Context c, List<String> slots) {
+    static void saveSlots(Context c, List<String> slots) { saveSlots(c, 0, slots); }
+
+    static void saveSlots(Context c, int page, List<String> slots) {
         int end = slots.size();
         while (end > 0 && slots.get(end - 1).isEmpty()) end--;
-        p(c).edit().putString("cells", String.join(",", slots.subList(0, end))).apply();
+        p(c).edit().putString(cellsKey(page), String.join(",", slots.subList(0, end))).apply();
+    }
+
+    // ---- pages ----
+    static int pages(Context c) { return Math.max(1, p(c).getInt("pages", 1)); }
+    static void setPages(Context c, int n) { p(c).edit().putInt("pages", Math.max(1, n)).apply(); }
+    static int cap(Context c, int page) { return p(c).getInt("cap_" + page, page == 0 ? 12 : 20); }
+    static void setCap(Context c, int page, int cap) { p(c).edit().putInt("cap_" + page, cap).apply(); }
+
+    /** Removes page `page`, shifting later pages down. */
+    static void deletePage(Context c, int page) {
+        int n = pages(c);
+        if (n <= 1 || page <= 0 || page >= n) return;
+        for (int i = page; i < n - 1; i++) saveSlots(c, i, slots(c, i + 1));
+        p(c).edit().remove(cellsKey(n - 1)).apply();
+        setPages(c, n - 1);
+    }
+
+    // ---- folders: a home space can hold "folder:<id>" ----
+    static boolean isFolder(String slot) { return slot != null && slot.startsWith("folder:"); }
+    static String folderId(String slot) { return slot.substring(7); }
+
+    static List<String> folderApps(Context c, String id) {
+        String s = p(c).getString("folder_" + id, "");
+        List<String> out = new ArrayList<>();
+        if (!s.isEmpty()) for (String x : s.split(",")) if (installed(c, x)) out.add(x);
+        return out;
+    }
+
+    static void saveFolder(Context c, String id, List<String> apps) {
+        p(c).edit().putString("folder_" + id, String.join(",", apps)).apply();
+    }
+
+    static String folderName(Context c, String id) { return p(c).getString("foldername_" + id, "Folder"); }
+    static void setFolderName(Context c, String id, String name) {
+        p(c).edit().putString("foldername_" + id, name == null || name.trim().isEmpty() ? "Folder" : name.trim()).apply();
+    }
+
+    static String newFolder(Context c, List<String> apps) {
+        String id = Long.toString(System.currentTimeMillis(), 36);
+        saveFolder(c, id, apps);
+        return "folder:" + id;
+    }
+
+    static void deleteFolder(Context c, String id) {
+        p(c).edit().remove("folder_" + id).remove("foldername_" + id).apply();
+    }
+
+    /** Where an app or folder sits on the home pages: {page, index}, or null. */
+    static int[] find(Context c, String item) {
+        for (int pg = 0; pg < pages(c); pg++) {
+            int i = slots(c, pg).indexOf(item);
+            if (i >= 0) return new int[]{pg, i};
+        }
+        return null;
+    }
+
+    /** The folder an app is in, or null. */
+    static String folderOf(Context c, String pkg) {
+        for (int pg = 0; pg < pages(c); pg++)
+            for (String sl : slots(c, pg))
+                if (isFolder(sl) && folderApps(c, folderId(sl)).contains(pkg)) return folderId(sl);
+        return null;
     }
 
     static int firstEmpty(List<String> slots) {
@@ -60,7 +134,12 @@ final class HomeStore {
     static List<String> list(Context c, String key) {
         if (key.equals("home")) {
             List<String> out = new ArrayList<>();
-            for (String x : slots(c)) if (!x.isEmpty()) out.add(x);
+            for (int pg = 0; pg < pages(c); pg++)
+                for (String x : slots(c, pg)) {
+                    if (x.isEmpty()) continue;
+                    if (isFolder(x)) out.addAll(folderApps(c, folderId(x)));
+                    else out.add(x);
+                }
             return out;
         }
         return rawList(c, key);
@@ -83,10 +162,17 @@ final class HomeStore {
 
     static boolean add(Context c, String key, String pkg) {
         if (key.equals("home")) {
-            List<String> sl = slots(c);
-            if (sl.contains(pkg)) return true;
-            put(sl, firstEmpty(sl), pkg);
-            saveSlots(c, sl);
+            if (find(c, pkg) != null || folderOf(c, pkg) != null) return true;
+            int n = pages(c);
+            for (int pg = 0; pg < n; pg++) {
+                List<String> sl = slots(c, pg);
+                int i = firstEmpty(sl);
+                if (i < cap(c, pg)) { put(sl, i, pkg); saveSlots(c, pg, sl); return true; }
+            }
+            List<String> sl = new ArrayList<>();
+            sl.add(pkg);
+            saveSlots(c, n, sl);
+            setPages(c, n + 1);
             return true;
         }
         List<String> l = list(c, key);
@@ -99,9 +185,16 @@ final class HomeStore {
 
     static void remove(Context c, String key, String pkg) {
         if (key.equals("home")) {
-            List<String> sl = slots(c);
-            int i = sl.indexOf(pkg);
-            if (i >= 0) { sl.set(i, ""); saveSlots(c, sl); }
+            int[] at = find(c, pkg);
+            if (at != null) {
+                List<String> sl = slots(c, at[0]);
+                sl.set(at[1], "");
+                saveSlots(c, at[0], sl);
+                if (isFolder(pkg)) deleteFolder(c, folderId(pkg));
+                return;
+            }
+            String f = folderOf(c, pkg);
+            if (f != null) removeFromFolder(c, f, pkg);
             return;
         }
         List<String> l = list(c, key);
@@ -128,10 +221,26 @@ final class HomeStore {
         save(c, key, l);
     }
 
+    /** Takes an app out of a folder; a folder left with one app becomes that app. */
+    static void removeFromFolder(Context c, String id, String pkg) {
+        List<String> apps = folderApps(c, id);
+        apps.remove(pkg);
+        int[] at = find(c, "folder:" + id);
+        if (apps.size() <= 1 && at != null) {
+            List<String> sl = slots(c, at[0]);
+            sl.set(at[1], apps.isEmpty() ? "" : apps.get(0));
+            saveSlots(c, at[0], sl);
+            deleteFolder(c, id);
+        } else {
+            saveFolder(c, id, apps);
+        }
+    }
+
     // ---- names ----
     static String label(Context c, String pkg) {
         String custom = p(c).getString("label_" + pkg, null);
         if (custom != null) return custom;
+        if (isFolder(pkg)) return folderName(c, folderId(pkg));
         if (BHI.equals(pkg)) return "BHI study";
         if (CLEAN.equals(pkg)) return "Clean Sweep";
         if (TIDY.equals(pkg)) return "App Tidy";
@@ -200,6 +309,7 @@ final class HomeStore {
 
     static boolean installed(Context c, String pkg) {
         if (special(pkg)) return true;
+        if (isFolder(pkg)) return true;
         return c.getPackageManager().getLaunchIntentForPackage(pkg) != null;
     }
 

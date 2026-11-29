@@ -55,3 +55,12 @@ nothing leaves the phone.
 Shows every app by when you last opened it (never in a year / not for 2 months / recently) with its
 size, flags several apps doing the same job, and lists other password apps to move into 1Password.
 **Remove** uses Android's own confirm screen; built-in apps can only be turned off.
+
+### Pages and folders (4.0)
+
+- **Pages:** swipe with your finger to the right for the next page, left to go back (the usual way
+  round is a setting). To add a page, drag an app to the screen's edge and hold; empty pages vanish.
+- **Grid:** spaces fill the page right down to the bottom row. While dragging, every space shows its
+  outline and the one under your finger lights up; the drop lands exactly where you let go.
+- **Folders:** drop an app onto another to make a folder; drop more onto it to add. Tap to open,
+  tap the name to rename, drag an app out to take it out.
