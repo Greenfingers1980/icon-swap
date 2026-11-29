@@ -71,3 +71,11 @@ A daily allowance for apps you choose (AliExpress, Vinted, eBay and Temu are pic
 installed): one shared pot of minutes, or a limit per app. One-minute warning; then the app is
 covered by *Time's up* and you're sent home until midnight, with one "5 more minutes" a day.
 Needs Usage access and Display over other apps; runs as a quiet background service.
+
+### Notebook (4.2)
+
+Live transcription onto a fine notebook page: ivory grained paper, ruled lines, red margin, gilt edge
+and ribbon. Words appear in paler ink while being worked out, then in full ink. Handwriting: Pinyon
+Script (copperplate), Petit Formal Script, or Homemade Apple; inks: blue-black, black, sepia, green.
+Pages are dated, saved on the phone, shareable. Uses the phone's own speech recognition (on-device
+where available). Fonts under the SIL OFL / Apache 2.0 licences included in `assets/fonts`.

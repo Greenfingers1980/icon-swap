@@ -198,6 +198,31 @@ final class Deco {
         return n == 0 ? 0 : (float) hit / n;
     }
 
+    /** The Notebook icon: a gold fountain-pen nib. */
+    static Bitmap notebookIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(goldShader(s * 0.35f, s * 0.28f, s * 0.65f, s * 0.72f));
+        float cx = s / 2f;
+        Path nib = new Path();
+        nib.moveTo(cx, s * 0.70f);                       // tip
+        nib.cubicTo(cx - s * 0.05f, s * 0.58f, cx - s * 0.12f, s * 0.48f, cx - s * 0.11f, s * 0.36f);
+        nib.lineTo(cx - s * 0.07f, s * 0.30f);
+        nib.lineTo(cx + s * 0.07f, s * 0.30f);
+        nib.lineTo(cx + s * 0.11f, s * 0.36f);
+        nib.cubicTo(cx + s * 0.12f, s * 0.48f, cx + s * 0.05f, s * 0.58f, cx, s * 0.70f);
+        nib.close();
+        cv.drawPath(nib, g);
+        Paint cut = new Paint(Paint.ANTI_ALIAS_FLAG);
+        cut.setColor(Color.parseColor("#141117"));
+        cut.setStrokeWidth(Math.max(1.5f, s * 0.012f));
+        cv.drawLine(cx, s * 0.48f, cx, s * 0.69f, cut);       // slit
+        cv.drawCircle(cx, s * 0.47f, s * 0.022f, cut);         // breather hole
+        return out;
+    }
+
     /** The App Timers icon: a gold hourglass. */
     static Bitmap timersIcon(Context c, int s) {
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);

@@ -8,7 +8,13 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Notebook: find the phone's speech-to-text service -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
 
@@ -59,6 +65,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".NotebookActivity"
+            android:label="Notebook"
+            android:icon="@mipmap/ic_notebook"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:taskAffinity="uk.jlewis.iconswap.notebook">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 

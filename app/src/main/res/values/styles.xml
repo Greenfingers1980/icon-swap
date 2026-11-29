@@ -3,6 +3,7 @@
     <color name="bg">#E9EAF5</color>
     <color name="ink">#1D1B3A</color>
     <color name="accent">#FF6B4A</color>
+    <color name="leather">#2B1D17</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>

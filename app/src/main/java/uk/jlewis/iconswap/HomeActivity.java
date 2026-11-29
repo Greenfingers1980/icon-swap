@@ -1148,6 +1148,7 @@ public class HomeActivity extends Activity {
             pk.add(HomeStore.CLEAN);
             pk.add(HomeStore.TIDY);
             pk.add(HomeStore.TIMERS);
+            pk.add(HomeStore.NOTEBOOK);
             runOnUiThread(() -> {
                 allPkgs.clear();
                 allPkgs.addAll(pk);
