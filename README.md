@@ -79,3 +79,7 @@ and ribbon. Words appear in paler ink while being worked out, then in full ink. 
 Script (copperplate), Petit Formal Script, or Homemade Apple; inks: blue-black, black, sepia, green.
 Pages are dated, saved on the phone, shareable. Uses the phone's own speech recognition (on-device
 where available). Fonts under the SIL OFL / Apache 2.0 licences included in `assets/fonts`.
+
+**4.3:** the Notebook keeps writing in the background (screen off or another app open), with a
+notification to see the page or stop. **Export:** *Send .md to Claude to check* shares the page as a
+Markdown file straight to the Claude app with a request to check it; or share / save it to Downloads.

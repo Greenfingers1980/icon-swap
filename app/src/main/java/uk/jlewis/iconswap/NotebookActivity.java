@@ -11,13 +11,12 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioManager;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
@@ -26,7 +25,6 @@ import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -58,15 +56,10 @@ public class NotebookActivity extends Activity {
     private NotebookPage page;
     private TextView timer;
     private Button rec;
-    private SpeechRecognizer sr;
     private boolean recording;
-    private long startedAt;
-    private int partialStart = -1;
     private String noteId;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private int savedMusicVol = -1;
     private boolean saving;
-    private long lastWritten;
 
     private SharedPreferences p() { return getSharedPreferences("notebook", MODE_PRIVATE); }
     private File dir() { File d = new File(getFilesDir(), "notes"); d.mkdirs(); return d; }
@@ -129,7 +122,7 @@ public class NotebookActivity extends Activity {
         page.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int c, int d) {}
             public void onTextChanged(CharSequence s, int a, int c, int d) {}
-            public void afterTextChanged(Editable s) { if (!recording) scheduleSave(); }
+            public void afterTextChanged(Editable s) { if (!recording && !ignoreEdits) scheduleSave(); }
         });
 
         noteId = p().getString("current", null);
@@ -138,8 +131,8 @@ public class NotebookActivity extends Activity {
         showRecButton();
     }
 
-    @Override protected void onPause() { super.onPause(); if (recording) stop(); save(); }
-    @Override protected void onDestroy() { super.onDestroy(); if (sr != null) sr.destroy(); restoreSound(); }
+    /** Leaving the screen doesn't stop the writing — the background service carries on. */
+    @Override protected void onPause() { super.onPause(); TranscribeService.listener = null; if (!recording) save(); }
 
     // ------------------------------------------------------------------ pages
 
@@ -155,6 +148,7 @@ public class NotebookActivity extends Activity {
     private static String heading(long t) { return new SimpleDateFormat("EEEE d MMMM yyyy", Locale.UK).format(new Date(t)); }
 
     private void load(String id) {
+        if (id == null) { newPage(); return; }
         try {
             String s = new String(Files.readAllBytes(new File(dir(), id + ".txt").toPath()), StandardCharsets.UTF_8);
             noteId = id;
@@ -174,7 +168,7 @@ public class NotebookActivity extends Activity {
     }
 
     private void save() {
-        if (noteId == null || page == null) return;
+        if (noteId == null || page == null || TranscribeService.running) return;
         String text = committedText();
         try (FileOutputStream out = new FileOutputStream(new File(dir(), noteId + ".txt"))) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
@@ -182,11 +176,12 @@ public class NotebookActivity extends Activity {
     }
 
     private String committedText() {
-        String all = page.getText().toString();
-        return partialStart >= 0 && partialStart <= all.length() ? all.substring(0, partialStart) : all;
+        if (TranscribeService.running && noteId != null && noteId.equals(TranscribeService.noteId)) return TranscribeService.committed;
+        return page.getText().toString();
     }
 
     private void pages() {
+        if (TranscribeService.running) { Toast.makeText(this, "Stop writing first.", Toast.LENGTH_SHORT).show(); return; }
         File[] files = dir().listFiles((d, n) -> n.endsWith(".txt"));
         List<File> list = new ArrayList<>(files == null ? new ArrayList<>() : Arrays.asList(files));
         list.sort((a, b) -> b.getName().compareTo(a.getName()));
@@ -247,186 +242,188 @@ public class NotebookActivity extends Activity {
                 .show();
     }
 
-    private void share() {
-        String text = committedText().trim();
-        if (text.isEmpty()) { Toast.makeText(this, "This page is blank.", Toast.LENGTH_SHORT).show(); return; }
-        new AlertDialog.Builder(this)
-                .setItems(new String[]{"Share…", "Copy the words"}, (d, w) -> {
-                    if (w == 0) {
-                        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_SUBJECT, "Notebook — " + heading(Long.parseLong(noteId)))
-                                .putExtra(Intent.EXTRA_TEXT, text);
-                        startActivity(Intent.createChooser(i, "Share this page"));
-                    } else {
-                        ClipboardManager cm = getSystemService(ClipboardManager.class);
-                        cm.setPrimaryClip(ClipData.newPlainText("Notebook", text));
-                        Toast.makeText(this, "Copied.", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .show();
-    }
+    // ------------------------------------------------------------------ listening (done by TranscribeService)
 
-    // ------------------------------------------------------------------ listening
+    private final TranscribeService.Listener onText = (committed, partial) -> render(committed, partial);
 
     private void start() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 5);
+            List<String> ask = new ArrayList<>();
+            ask.add(Manifest.permission.RECORD_AUDIO);
+            if (Build.VERSION.SDK_INT >= 33) ask.add(Manifest.permission.POST_NOTIFICATIONS);
+            requestPermissions(ask.toArray(new String[0]), 5);
             return;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             Toast.makeText(this, "Speech recognition isn't available on this phone. Install or update the Google app.", Toast.LENGTH_LONG).show();
             return;
         }
-        if (sr == null) {
-            boolean onDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
-            sr = onDevice ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this);
-            sr.setRecognitionListener(listener);
-        }
+        save();
+        Intent i = new Intent(this, TranscribeService.class).setAction(TranscribeService.START).putExtra("note", noteId);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
         recording = true;
-        lastWritten = 0;
-        startedAt = System.currentTimeMillis();
         page.setFocusable(false);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        muteBeeps();
-        // start writing on a fresh line if the page already has words
-        String t = page.getText().toString();
-        if (!t.isEmpty() && !t.endsWith("\n")) page.append("\n");
-        listen();
         tickTimer();
         showRecButton();
     }
 
     private void stop() {
+        startService(new Intent(this, TranscribeService.class).setAction(TranscribeService.STOP));
         recording = false;
-        if (sr != null) { try { sr.stopListening(); sr.cancel(); } catch (Exception ignored) {} }
-        clearPartial();
         page.setFocusable(true);
         page.setFocusableInTouchMode(true);
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        h.postDelayed(this::restoreSound, 400);
         timer.setText("");
-        save();
         showRecButton();
     }
 
-    private void listen() {
-        if (!recording) return;
-        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-GB");
-        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000);
-        if (Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY);
-        try { sr.startListening(i); } catch (Exception e) { h.postDelayed(this::listen, 500); }
+    /** The page as the listener sees it: settled words, then the ones still being worked out in pale ink. */
+    private void render(String committed, String partial) {
+        boolean live = TranscribeService.running && noteId != null && noteId.equals(TranscribeService.noteId);
+        if (recording && !live) { // stopped from the notification
+            recording = false;
+            page.setFocusable(true);
+            page.setFocusableInTouchMode(true);
+            timer.setText("");
+            showRecButton();
+        }
+        if (!live && !recording) { load(noteId); return; }
+        SpannableStringBuilder sb = new SpannableStringBuilder(committed);
+        if (partial != null && !partial.isEmpty()) {
+            String lead = committed.isEmpty() || committed.endsWith(" ") || committed.endsWith("\n") ? "" : " ";
+            int st = sb.length();
+            sb.append(lead).append(partial);
+            int ink = page.getCurrentTextColor();
+            sb.setSpan(new ForegroundColorSpan(Color.argb(110, Color.red(ink), Color.green(ink), Color.blue(ink))),
+                    st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        ignoreEdits = true;
+        page.setText(sb);
+        ignoreEdits = false;
+        page.post(() -> page.setSelection(page.length()));
     }
 
-    private final RecognitionListener listener = new RecognitionListener() {
-        public void onReadyForSpeech(Bundle b) {}
-        public void onBeginningOfSpeech() {}
-        public void onRmsChanged(float v) {}
-        public void onBufferReceived(byte[] b) {}
-        public void onEndOfSpeech() {}
-        public void onEvent(int t, Bundle b) {}
+    private boolean ignoreEdits;
 
-        public void onPartialResults(Bundle b) {
-            List<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            if (r != null && !r.isEmpty() && !r.get(0).isEmpty()) showPartial(r.get(0));
+    @Override
+    protected void onResume() {
+        super.onResume();
+        TranscribeService.listener = onText;
+        recording = TranscribeService.running;
+        if (recording && TranscribeService.noteId != null) {
+            if (!TranscribeService.noteId.equals(noteId)) {
+                noteId = TranscribeService.noteId;
+                page.setHeading(heading(Long.parseLong(noteId)));
+            }
+            page.setFocusable(false);
+            render(TranscribeService.committed, TranscribeService.partial);
+            tickTimer();
         }
-
-        public void onResults(Bundle b) {
-            List<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            clearPartial();
-            if (r != null && !r.isEmpty()) write(r.get(0));
-            listen(); // carry straight on
-        }
-
-        public void onError(int e) {
-            clearPartial();
-            if (!recording) return;
-            if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { stop(); return; }
-            h.postDelayed(NotebookActivity.this::listen, e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 600 : 150);
-        }
-    };
-
-    /** Words still being worked out, in paler ink at the end of the page. */
-    private void showPartial(String s) {
-        Editable e = page.getText();
-        if (partialStart < 0) partialStart = e.length();
-        String lead = needsSpace(e.subSequence(0, partialStart).toString()) ? " " : "";
-        SpannableStringBuilder sp = new SpannableStringBuilder(lead + s);
-        int ink = page.getCurrentTextColor();
-        sp.setSpan(new ForegroundColorSpan(Color.argb(110, Color.red(ink), Color.green(ink), Color.blue(ink))), 0, sp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        e.replace(partialStart, e.length(), sp);
-        scrollToEnd();
+        showRecButton();
     }
-
-    private void clearPartial() {
-        if (partialStart >= 0) {
-            Editable e = page.getText();
-            if (partialStart <= e.length()) e.delete(partialStart, e.length());
-            partialStart = -1;
-        }
-    }
-
-    /** A finished phrase, written in full ink and tidied into a sentence. */
-    private void write(String s) {
-        s = s.trim();
-        if (s.isEmpty()) return;
-        Editable e = page.getText();
-        long now = System.currentTimeMillis();
-        // a long pause starts a new paragraph
-        if (lastWritten > 0 && now - lastWritten > 8000 && !e.toString().endsWith("\n")) {
-            String t = e.toString().trim();
-            if (!t.isEmpty() && !t.matches("(?s).*[.!?]$")) e.append(".");
-            e.append("\n");
-        }
-        lastWritten = now;
-        String before = e.toString();
-        boolean newSentence = before.trim().isEmpty() || before.trim().matches("(?s).*[.!?]$") || before.endsWith("\n");
-        if (newSentence) s = Character.toUpperCase(s.charAt(0)) + s.substring(1);
-        e.append((needsSpace(before) ? " " : "") + s);
-        save();
-        scrollToEnd();
-    }
-
-    private static boolean needsSpace(String before) { return !before.isEmpty() && !before.endsWith(" ") && !before.endsWith("\n"); }
-
-    private void scrollToEnd() { page.post(() -> page.setSelection(page.length())); }
 
     private void tickTimer() {
-        if (!recording) return;
-        long s = (System.currentTimeMillis() - startedAt) / 1000;
+        if (!recording || !TranscribeService.running) return;
+        long s = (System.currentTimeMillis() - TranscribeService.startedAt) / 1000;
         timer.setText(String.format(Locale.UK, "%d:%02d", s / 60, s % 60));
         h.postDelayed(this::tickTimer, 500);
-    }
-
-    /** Some phones beep each time listening restarts; hush that while writing. */
-    private void muteBeeps() {
-        AudioManager am = getSystemService(AudioManager.class);
-        try {
-            savedMusicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
-            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0);
-        } catch (Exception ignored) {}
-    }
-
-    private void restoreSound() {
-        if (savedMusicVol < 0) return;
-        AudioManager am = getSystemService(AudioManager.class);
-        try {
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-            am.adjustStreamVolume(AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0);
-        } catch (Exception ignored) {}
-        savedMusicVol = -1;
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        if (code == 5 && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) start();
-        else if (code == 5) Toast.makeText(this, "The notebook needs the microphone to write down what's said.", Toast.LENGTH_LONG).show();
+        if (code != 5) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start();
+        else Toast.makeText(this, "The notebook needs the microphone to write down what's said.", Toast.LENGTH_LONG).show();
+    }
+
+    // ------------------------------------------------------------------ export
+
+    /** The page as Markdown: a title, when it was recorded, then the words in paragraphs. */
+    private String markdown() {
+        String text = committedText().trim();
+        String date = heading(Long.parseLong(noteId));
+        String sessions = p().getString("sessions_" + noteId, "");
+        StringBuilder md = new StringBuilder();
+        md.append("# Notebook — ").append(date).append("\n\n");
+        md.append("*Live transcript made on my phone").append(sessions.isEmpty() ? "" : ", recorded " + sessions)
+          .append(". Words may be misheard — not yet checked.*\n\n");
+        for (String para : text.split("\\n+")) {
+            String t = para.trim();
+            if (!t.isEmpty()) md.append(t).append("\n\n");
+        }
+        return md.toString().trim() + "\n";
+    }
+
+    private File writeMd() throws Exception {
+        String name = "Notebook " + new SimpleDateFormat("yyyy-MM-dd HHmm", Locale.UK).format(new Date(Long.parseLong(noteId))) + ".md";
+        File f = new File(ShareFiles.dir(this), name);
+        try (FileOutputStream out = new FileOutputStream(f)) { out.write(markdown().getBytes(StandardCharsets.UTF_8)); }
+        return f;
+    }
+
+    private void share() {
+        String text = committedText().trim();
+        if (text.isEmpty()) { Toast.makeText(this, "This page is blank.", Toast.LENGTH_SHORT).show(); return; }
+        String[] opts = {"Send .md to Claude to check", "Share .md file…", "Save .md to Downloads", "Copy the words"};
+        new AlertDialog.Builder(this)
+                .setTitle("Export this page")
+                .setItems(opts, (d, w) -> {
+                    try {
+                        switch (w) {
+                            case 0: sendTo("com.anthropic.claude"); break;
+                            case 1: sendTo(null); break;
+                            case 2: saveToDownloads(); break;
+                            case 3:
+                                ClipboardManager cm = getSystemService(ClipboardManager.class);
+                                cm.setPrimaryClip(ClipData.newPlainText("Notebook", text));
+                                Toast.makeText(this, "Copied.", Toast.LENGTH_SHORT).show();
+                                break;
+                        }
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Couldn't export: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                })
+                .show();
+    }
+
+    private static final String CHECK_ASK = "Please check this transcript of a recording for misheard words, wrong names or "
+            + "technical terms (it's often about watchmaking and horology), punctuation and paragraph breaks. "
+            + "Give me a corrected version as Markdown, and list anything you changed or weren't sure about.";
+
+    private void sendTo(String pkg) throws Exception {
+        File f = writeMd();
+        Uri u = ShareFiles.uriFor(f);
+        Intent i = new Intent(Intent.ACTION_SEND)
+                .setType("text/markdown")
+                .putExtra(Intent.EXTRA_STREAM, u)
+                .putExtra(Intent.EXTRA_SUBJECT, f.getName().replace(".md", ""))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri(f.getName(), u));
+        if (pkg != null) {
+            i.putExtra(Intent.EXTRA_TEXT, CHECK_ASK);
+            i.setPackage(pkg);
+            try { startActivity(i); return; }
+            catch (Exception e) {
+                Toast.makeText(this, "The Claude app isn't installed — choose where to send it.", Toast.LENGTH_LONG).show();
+                i.setPackage(null);
+            }
+        }
+        startActivity(Intent.createChooser(i, "Send this page"));
+    }
+
+    private void saveToDownloads() throws Exception {
+        if (Build.VERSION.SDK_INT < 29) { sendTo(null); return; }
+        File f = writeMd();
+        android.content.ContentValues cv = new android.content.ContentValues();
+        cv.put(MediaStore.Downloads.DISPLAY_NAME, f.getName());
+        cv.put(MediaStore.Downloads.MIME_TYPE, "text/markdown");
+        cv.put(MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Notebook");
+        Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+        if (u == null) throw new Exception("no space");
+        try (java.io.OutputStream out = getContentResolver().openOutputStream(u)) {
+            out.write(Files.readAllBytes(f.toPath()));
+        }
+        Toast.makeText(this, "Saved to Downloads › Notebook › " + f.getName(), Toast.LENGTH_LONG).show();
     }
 
     // ------------------------------------------------------------------ look
