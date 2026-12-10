@@ -10,8 +10,8 @@ android {
         applicationId 'uk.jlewis.iconswap'
         minSdk 26
         targetSdk 34
-        versionCode 15
-        versionName '4.4'
+        versionCode 16
+        versionName '4.5'
     }
 
     signingConfigs {

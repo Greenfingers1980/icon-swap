@@ -3,17 +3,27 @@ package uk.jlewis.iconswap;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Process;
+import android.util.Base64;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Remembers what's on your home screen and dock, your own icons and names. */
 final class HomeStore {
@@ -244,6 +254,7 @@ final class HomeStore {
         String custom = p(c).getString("label_" + pkg, null);
         if (custom != null) return custom;
         if (isFolder(pkg)) return folderName(c, folderId(pkg));
+        if (isShortcut(pkg)) return p(c).getString("sclabel_" + pkg, "Website");
         if (BHI.equals(pkg)) return "BHI study";
         if (CLEAN.equals(pkg)) return "Clean Sweep";
         if (TIDY.equals(pkg)) return "App Tidy";
@@ -279,6 +290,7 @@ final class HomeStore {
 
     /** The app's own icon, ignoring any icon you've set. */
     static Drawable originalIcon(Context c, String pkg) {
+        if (isShortcut(pkg)) return shortcutIcon(c, pkg);
         if (BHI.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.bhiIcon(c, 288));
         if (CLEAN.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.cleanIcon(c, 288));
         if (TIDY.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.tidyIcon(c, 288));
@@ -323,6 +335,7 @@ final class HomeStore {
     }
 
     static boolean launch(Context c, String pkg) {
+        if (isShortcut(pkg)) return launchShortcut(c, pkg);
         if (BHI.equals(pkg)) {
             c.startActivity(new Intent(c, BhiActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
@@ -352,5 +365,121 @@ final class HomeStore {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         c.startActivity(i);
         return true;
+    }
+
+    // ---- website shortcuts: "Install and create shortcut" in Chrome, or any app's "Add to home screen" ----
+    // Stored on the home screen as "@sc:" + the app's package and the shortcut's id, wrapped up safely
+    // (the id could contain commas, which the home-screen lists use as separators).
+    static final String SC = "@sc:";
+
+    static boolean isShortcut(String item) { return item != null && item.startsWith(SC); }
+
+    static String shortcutItem(String pkg, String id) {
+        byte[] raw = (pkg + "\n" + id).getBytes(StandardCharsets.UTF_8);
+        return SC + Base64.encodeToString(raw, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+    }
+
+    /** {package, id}, or null if the item is damaged. */
+    static String[] shortcutParts(String item) {
+        try {
+            String s = new String(Base64.decode(item.substring(SC.length()), Base64.URL_SAFE), StandardCharsets.UTF_8);
+            int n = s.indexOf('\n');
+            return n < 0 ? null : new String[]{s.substring(0, n), s.substring(n + 1)};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static File shortcutIconFile(Context c, String item) {
+        return new File(c.getFilesDir(), "scicon_" + item.substring(SC.length()) + ".png");
+    }
+
+    /** Called when a shortcut is accepted: keep its name and picture so it always draws. */
+    static void rememberShortcut(Context c, String item, String label, Bitmap icon, String pkg) {
+        SharedPreferences.Editor e = p(c).edit();
+        e.putString("sclabel_" + item, label == null || label.trim().isEmpty() ? "Website" : label.trim());
+        Set<String> pkgs = new HashSet<>(p(c).getStringSet("sc_pkgs", new HashSet<>()));
+        pkgs.add(pkg);
+        e.putStringSet("sc_pkgs", pkgs).apply();
+        if (icon != null) {
+            try (FileOutputStream out = new FileOutputStream(shortcutIconFile(c, item))) {
+                icon.compress(Bitmap.CompressFormat.PNG, 100, out);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private static Drawable shortcutIcon(Context c, String item) {
+        File f = shortcutIconFile(c, item);
+        if (f.exists()) {
+            Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
+            if (b != null) return new BitmapDrawable(c.getResources(), b);
+        }
+        ShortcutInfo info = shortcutInfo(c, item);
+        if (info != null) {
+            try {
+                Drawable d = c.getSystemService(LauncherApps.class)
+                        .getShortcutIconDrawable(info, c.getResources().getDisplayMetrics().densityDpi);
+                if (d != null) return d;
+            } catch (Exception ignored) {}
+        }
+        return c.getPackageManager().getDefaultActivityIcon();
+    }
+
+    private static ShortcutInfo shortcutInfo(Context c, String item) {
+        String[] pi = shortcutParts(item);
+        if (pi == null) return null;
+        try {
+            LauncherApps la = c.getSystemService(LauncherApps.class);
+            if (!la.hasShortcutHostPermission()) return null;
+            LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery()
+                    .setPackage(pi[0])
+                    .setShortcutIds(Collections.singletonList(pi[1]))
+                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+            List<ShortcutInfo> r = la.getShortcuts(q, Process.myUserHandle());
+            return r == null || r.isEmpty() ? null : r.get(0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean launchShortcut(Context c, String item) {
+        String[] pi = shortcutParts(item);
+        if (pi == null) return false;
+        try {
+            c.getSystemService(LauncherApps.class).startShortcut(pi[0], pi[1], null, null, Process.myUserHandle());
+            return true;
+        } catch (Exception e) { // not the default home app, or the website's shortcut was taken away
+            return false;
+        }
+    }
+
+    /**
+     * Tells Android which shortcuts are still on the home screen, dock or in a folder.
+     * Any that were removed get let go, so Chrome and other apps know they're gone.
+     */
+    static void tidyShortcuts(Context c) {
+        try {
+            LauncherApps la = c.getSystemService(LauncherApps.class);
+            if (!la.hasShortcutHostPermission()) return;
+            Map<String, List<String>> keep = new HashMap<>();
+            List<String> all = new ArrayList<>(list(c, "home"));
+            all.addAll(dock(c));
+            for (String item : all) {
+                if (!isShortcut(item)) continue;
+                String[] pi = shortcutParts(item);
+                if (pi == null) continue;
+                List<String> ids = keep.get(pi[0]);
+                if (ids == null) keep.put(pi[0], ids = new ArrayList<>());
+                if (!ids.contains(pi[1])) ids.add(pi[1]);
+            }
+            Set<String> pkgs = new HashSet<>(p(c).getStringSet("sc_pkgs", new HashSet<>()));
+            Set<String> still = new HashSet<>();
+            for (String pkg : pkgs) {
+                List<String> ids = keep.containsKey(pkg) ? keep.get(pkg) : new ArrayList<>();
+                la.pinShortcuts(pkg, ids, Process.myUserHandle());
+                if (!ids.isEmpty()) still.add(pkg);
+            }
+            if (!still.equals(pkgs)) p(c).edit().putStringSet("sc_pkgs", still).apply();
+        } catch (Exception ignored) {}
     }
 }

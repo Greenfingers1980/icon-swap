@@ -89,3 +89,10 @@ Markdown file straight to the Claude app with a request to check it; or share / 
 The Quiet Quality Finder page as its own app (own icon in any launcher, and in J Lewis Home's
 All apps). Price tags and size filters are remembered on the phone; Vinted and eBay buttons open
 their apps.
+
+### Website shortcuts (4.5)
+
+J Lewis Home now accepts shortcuts from other apps. In Chrome, open a site, tap the three dots →
+**Install and create shortcut** (or **Add to Home screen**), and it lands on your home screen.
+Drag it, put it in a folder or the bottom row, and use **Change icon** to give it one of your own.
+Drop it on the remove bar to take it off; Chrome is told it's gone.

@@ -246,6 +246,7 @@ public class HomeActivity extends Activity {
 
     private void refresh() {
         if (dragging != null) return;
+        new Thread(() -> HomeStore.tidyShortcuts(getApplicationContext())).start();
         int pages = HomeStore.pages(this);
         // drop empty pages at the end (never the first)
         while (pages > 1 && isEmpty(pages - 1)) { HomeStore.deletePage(this, pages - 1); pages--; }
