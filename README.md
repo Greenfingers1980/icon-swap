@@ -34,6 +34,15 @@ your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an A
 - Custom icons show full size everywhere, with no badge.
 - To go back to your old home screen, choose it again in the same Settings menu.
 
+### Quiet Quality icons
+
+The app carries the Quiet Quality icon pack (81 icons) and puts it on every matching app
+by itself the first time J Lewis Home opens after the update, and on any matching app you install later.
+Apps are matched by package name, then by name. Press and hold an empty part of the home screen for
+**Use Quiet Quality icons on all apps** (puts them on again, including any you changed back) or
+**Remove Quiet Quality icons** (brings back any icon of your own that they replaced).
+If you change one app's icon by hand, or choose *Go back to original icon*, that app is left alone.
+
 ### Daily wallpaper
 
 J Lewis Home puts up a different picture each day from the seven Quiet Quality wallpapers

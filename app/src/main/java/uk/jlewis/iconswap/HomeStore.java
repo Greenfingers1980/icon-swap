@@ -312,6 +312,7 @@ final class HomeStore {
     static void markOwn(Context c, String pkg) {
         java.util.Set<String> s = goldSet(c);
         if (s.remove(pkg)) setGold(c, s);
+        QuietIcons.forget(c, pkg);
     }
 
     static boolean saveIcon(Context c, String pkg, Bitmap b) {

@@ -1168,7 +1168,10 @@ public class HomeActivity extends Activity {
             pk.add(HomeStore.TIMERS);
             pk.add(HomeStore.NOTEBOOK);
             pk.add(HomeStore.FINDER);
+            // Quiet Quality icons: first time, and for any app installed since.
+            final int qq = QuietIcons.autoApply(this, QuietIcons.everything(this, pk));
             runOnUiThread(() -> {
+                if (qq > 0) refresh();
                 allPkgs.clear();
                 allPkgs.addAll(pk);
                 Collections.sort(allPkgs, (x, y) -> HomeStore.label(this, x).compareToIgnoreCase(HomeStore.label(this, y)));
@@ -1227,6 +1230,8 @@ public class HomeActivity extends Activity {
                 dial ? "Clock: switch to plain digital" : "Clock: switch to the moon-phase watch dial",
                 bhiLine ? "Hide the BHI line under the clock" : "Show the BHI line under the clock",
                 "Put the BHI icon back on the home screen",
+                "Use Quiet Quality icons on all apps",
+                "Remove Quiet Quality icons",
                 "Change wallpaper",
                 daily ? "Daily wallpaper: on (turn off)" : "Daily wallpaper: off (turn on)",
                 "Next wallpaper now",
@@ -1244,35 +1249,51 @@ public class HomeActivity extends Activity {
                         case 2: hp.edit().putString("clock", dial ? "digital" : "dial").apply(); refresh(); break;
                         case 3: hp.edit().putBoolean("bhi_line", !bhiLine).apply(); refresh(); break;
                         case 4: HomeStore.add(this, "home", HomeStore.BHI); refresh(); break;
-                        case 5:
+                        case 5: quietIcons(true); break;
+                        case 6: quietIcons(false); break;
+                        case 7:
                             DailyWallpaper.setOn(this, false);
                             try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")); }
                             catch (Exception ignored) {}
                             break;
-                        case 6:
+                        case 8:
                             DailyWallpaper.setOn(this, !daily);
                             Toast.makeText(this, daily
                                     ? "Daily wallpaper off. Your current picture stays."
                                     : "Daily wallpaper on: a new picture each day.", Toast.LENGTH_SHORT).show();
                             break;
-                        case 7:
+                        case 9:
                             DailyWallpaper.next(this);
                             Toast.makeText(this, DailyWallpaper.todayName(this), Toast.LENGTH_SHORT).show();
                             break;
-                        case 8: HomeStore.launch(this, HomeStore.CLEAN); break;
-                        case 9: HomeStore.launch(this, HomeStore.TIDY); break;
-                        case 10: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
-                        case 11:
+                        case 10: HomeStore.launch(this, HomeStore.CLEAN); break;
+                        case 11: HomeStore.launch(this, HomeStore.TIDY); break;
+                        case 12: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
+                        case 13:
                             new AlertDialog.Builder(this)
                                     .setTitle("Adding a home page")
                                     .setMessage("Press and hold an app, drag it to the edge of the screen and hold it there for a moment. A new blank page slides in — drop the app on it.\n\nA page disappears by itself once it's empty.")
                                     .setPositiveButton("OK", null)
                                     .show();
                             break;
-                        case 12: HomeStore.launch(this, HomeStore.TIMERS); break;
+                        case 14: HomeStore.launch(this, HomeStore.TIMERS); break;
                     }
                 })
                 .show();
+    }
+
+    /** Quiet Quality icon pack: put on every matching app, or take off again. */
+    private void quietIcons(boolean on) {
+        Toast.makeText(this, on ? "Putting on the Quiet Quality icons…" : "Taking off the Quiet Quality icons…", Toast.LENGTH_SHORT).show();
+        List<String> apps = new ArrayList<>(allPkgs);
+        new Thread(() -> {
+            int n = on ? QuietIcons.apply(this, QuietIcons.everything(this, apps), false) : QuietIcons.remove(this);
+            runOnUiThread(() -> {
+                refresh();
+                Toast.makeText(this, on ? n + " apps now have Quiet Quality icons."
+                        : "Quiet Quality icons removed from " + n + " apps.", Toast.LENGTH_LONG).show();
+            });
+        }).start();
     }
 
     /** Makes a black-and-gold icon for every app, keeping any icon you chose yourself. */
