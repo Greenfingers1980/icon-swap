@@ -22,6 +22,9 @@
 
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
 
+    <!-- Daily wallpaper: puts a new home-screen picture up each day -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <!-- Clean Sweep: find leftover bins and thumbnails (you switch this on in Settings) -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

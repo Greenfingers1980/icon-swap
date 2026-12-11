@@ -137,7 +137,24 @@ public class HomeActivity extends Activity {
 
     @Override protected void onDestroy() { super.onDestroy(); try { unregisterReceiver(pkgChanged); } catch (Exception ignored) {} }
 
-    @Override protected void onResume() { super.onResume(); refresh(); GuardService.sync(this); }
+    @Override protected void onResume() {
+        super.onResume();
+        refresh();
+        GuardService.sync(this);
+        DailyWallpaper.check(this);
+        handler.removeCallbacks(midnight);
+        handler.postDelayed(midnight, DailyWallpaper.msToMidnight());
+    }
+
+    @Override protected void onPause() { super.onPause(); handler.removeCallbacks(midnight); }
+
+    /** If the home screen is showing at midnight, change the wallpaper there and then. */
+    private final Runnable midnight = new Runnable() {
+        @Override public void run() {
+            DailyWallpaper.check(HomeActivity.this);
+            handler.postDelayed(this, DailyWallpaper.msToMidnight());
+        }
+    };
 
     /** Pressing Home while already home closes overlays, then goes to the first page. */
     @Override protected void onNewIntent(Intent i) {
@@ -1203,6 +1220,7 @@ public class HomeActivity extends Activity {
         boolean usual = hp.getBoolean("swipe_usual", false);
         boolean dial = !"digital".equals(hp.getString("clock", "dial"));
         boolean bhiLine = hp.getBoolean("bhi_line", true);
+        boolean daily = DailyWallpaper.isOn(this);
         String[] items = {
                 "Gold restyle all apps",
                 "Remove the gold restyle",
@@ -1210,6 +1228,8 @@ public class HomeActivity extends Activity {
                 bhiLine ? "Hide the BHI line under the clock" : "Show the BHI line under the clock",
                 "Put the BHI icon back on the home screen",
                 "Change wallpaper",
+                daily ? "Daily wallpaper: on (turn off)" : "Daily wallpaper: off (turn on)",
+                "Next wallpaper now",
                 "Clean Sweep (empty deleted stuff for good)",
                 "App Tidy (fewer apps)",
                 usual ? "Swipe: finger right for the next page" : "Swipe: finger left for the next page (the usual way)",
@@ -1225,20 +1245,31 @@ public class HomeActivity extends Activity {
                         case 3: hp.edit().putBoolean("bhi_line", !bhiLine).apply(); refresh(); break;
                         case 4: HomeStore.add(this, "home", HomeStore.BHI); refresh(); break;
                         case 5:
+                            DailyWallpaper.setOn(this, false);
                             try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")); }
                             catch (Exception ignored) {}
                             break;
-                        case 6: HomeStore.launch(this, HomeStore.CLEAN); break;
-                        case 7: HomeStore.launch(this, HomeStore.TIDY); break;
-                        case 8: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
-                        case 9:
+                        case 6:
+                            DailyWallpaper.setOn(this, !daily);
+                            Toast.makeText(this, daily
+                                    ? "Daily wallpaper off. Your current picture stays."
+                                    : "Daily wallpaper on: a new picture each day.", Toast.LENGTH_SHORT).show();
+                            break;
+                        case 7:
+                            DailyWallpaper.next(this);
+                            Toast.makeText(this, DailyWallpaper.todayName(this), Toast.LENGTH_SHORT).show();
+                            break;
+                        case 8: HomeStore.launch(this, HomeStore.CLEAN); break;
+                        case 9: HomeStore.launch(this, HomeStore.TIDY); break;
+                        case 10: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
+                        case 11:
                             new AlertDialog.Builder(this)
                                     .setTitle("Adding a home page")
                                     .setMessage("Press and hold an app, drag it to the edge of the screen and hold it there for a moment. A new blank page slides in — drop the app on it.\n\nA page disappears by itself once it's empty.")
                                     .setPositiveButton("OK", null)
                                     .show();
                             break;
-                        case 10: HomeStore.launch(this, HomeStore.TIMERS); break;
+                        case 12: HomeStore.launch(this, HomeStore.TIMERS); break;
                     }
                 })
                 .show();

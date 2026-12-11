@@ -34,6 +34,18 @@ your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an A
 - Custom icons show full size everywhere, with no badge.
 - To go back to your old home screen, choose it again in the same Settings menu.
 
+### Daily wallpaper
+
+J Lewis Home puts up a different picture each day from the seven Quiet Quality wallpapers
+(tweed, houndstooth, guilloché dial, walnut burl, Chesterfield leather, navy pinstripe and
+the high-street family scene), in turn — so one for each day of the week. It changes at
+midnight, or the next time you go home after midnight. Only the home screen changes; the lock screen is left alone.
+
+Press and hold an empty part of the home screen for **Daily wallpaper: on/off** and
+**Next wallpaper now**. Choosing **Change wallpaper** yourself turns the daily change off,
+so your choice isn't replaced. To change the set, swap the pictures in
+`app/src/main/assets/wallpapers/` (they show in name order).
+
 ### Art Deco edition
 
 - **Moon-phase watch dial** clock (Breguet hands, IIII, date at 3, tonight's moon at 6). Tap for alarms.
