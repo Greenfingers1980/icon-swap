@@ -34,6 +34,20 @@ your own wallpaper, a clock, a home grid, a bottom row of up to 5 apps, and an A
 - Custom icons show full size everywhere, with no badge.
 - To go back to your old home screen, choose it again in the same Settings menu.
 
+### ADHD home (5.0)
+
+The first page is now the clock and **six anchors**: your six daily apps, each with its own colour
+and its own shape (red circle, green square, purple triangle, orange hexagon, teal diamond, rose shield),
+widely spaced and fixed in place. It is designed from research on ADHD and visual search: one obvious
+difference per app instead of a grid of look-alikes. Starting set: Calendar, Spotify, Gemini, Claude, Maps,
+JW Library. The bottom row holds the talk-and-pay apps: Phone, WhatsApp, Gmail, Google Wallet.
+
+- Tap an anchor to open it. Press and hold for **Swap for another app** or **Take off home**.
+  The colour and shape belong to the place, so a swapped-in app takes that place's colour and shape.
+- An empty place shows a dashed outline: tap it to choose an app.
+- The apps that were on your first page move to the next page; nothing is removed.
+- Turn it off or on: press and hold an empty space → **ADHD home (six anchors)**.
+
 ### Quiet Quality icons
 
 The app carries the Quiet Quality icon pack (81 icons) and puts it on every matching app

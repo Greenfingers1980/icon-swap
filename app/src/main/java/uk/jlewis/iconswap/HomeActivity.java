@@ -128,6 +128,8 @@ public class HomeActivity extends Activity {
         f.addDataScheme("package");
         registerReceiver(pkgChanged, f);
 
+        Anchors.seed(this);   // ADHD home: six anchors + talk-and-pay bottom row, first time only
+
         if (!hp().getBoolean("bhi_added", false)) {
             HomeStore.add(this, "home", HomeStore.BHI);
             hp().edit().putBoolean("bhi_added", true).apply();
@@ -279,6 +281,11 @@ public class HomeActivity extends Activity {
                 LinearLayout first = new LinearLayout(this);
                 first.setOrientation(LinearLayout.VERTICAL);
                 first.addView(buildTop());
+                if (Anchors.isOn(this)) {
+                    first.addView(buildAnchors(), new LinearLayout.LayoutParams(-1, 0, 1f));
+                    pageViews.add(first);
+                    continue;   // no grid on the first page: just the six anchors
+                }
                 first.addView(g, new LinearLayout.LayoutParams(-1, 0, 1f));
                 pageViews.add(first);
             } else {
@@ -374,6 +381,97 @@ public class HomeActivity extends Activity {
             dots.removeAllViews();
             for (int i = vs.size() - 1; i >= 0; i--) dots.addView(vs.get(i));
         }
+    }
+
+    // ------------------------------------------------------------------ anchors (ADHD home)
+
+    /** Six anchors in two rows of three, widely spaced. Each slot keeps its own colour and shape. */
+    private View buildAnchors() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(12), dp(8), dp(12), dp(8));
+        box.setOnLongClickListener(v -> { settings(); return true; });
+        box.setOnTouchListener((v, e) -> { swipe.onTouchEvent(e); return false; });
+        List<String> a = Anchors.list(this);
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            row.setWeightSum(3);
+            for (int k = 0; k < 3; k++) {
+                int slot = r * 3 + k;
+                row.addView(anchorCell(slot, a.get(slot)), new LinearLayout.LayoutParams(0, -2, 1f));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMargins(0, dp(r == 0 ? 0 : 22), 0, 0);
+            box.addView(row, lp);
+        }
+        return box;
+    }
+
+    private View anchorCell(int slot, String pkg) {
+        boolean has = !pkg.isEmpty() && HomeStore.installed(this, pkg);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(0, dp(6), 0, dp(6));
+        ImageView iv = new ImageView(this);
+        int s = dp(80);
+        iv.setImageBitmap(has ? Anchors.icon(this, pkg, slot, s * 2) : Anchors.empty(slot, s * 2));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        c.addView(iv, new LinearLayout.LayoutParams(s, s));
+        TextView t = new TextView(this);
+        String label = has ? HomeStore.label(this, pkg) : "Add";
+        t.setText(label);
+        t.setTextSize(15f);
+        t.setTypeface(Deco.text(this));
+        t.setSingleLine(true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(4), dp(6), dp(4), 0);
+        if (!has) t.setAlpha(0.7f);
+        shadow(t);
+        c.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        c.setContentDescription(has ? label + ", " + Anchors.COLOUR_NAMES[slot] + " " + Anchors.SHAPES[slot] : "Empty " + Anchors.SHAPES[slot] + ", add an app");
+        c.setOnClickListener(v -> { if (has) open(pkg); else pickAnchor(slot); });
+        c.setOnLongClickListener(v -> { anchorMenu(v, slot, has ? pkg : null); return true; });
+        return c;
+    }
+
+    private void anchorMenu(View anchor, int slot, String pkg) {
+        PopupMenu m = new PopupMenu(this, anchor);
+        m.getMenu().add(0, 1, 0, pkg == null ? "Choose an app for this " + Anchors.SHAPES[slot] : "Swap for another app");
+        if (pkg != null) {
+            m.getMenu().add(0, 2, 0, "Take off home");
+            m.getMenu().add(0, 3, 0, "App info");
+        }
+        m.getMenu().add(0, 4, 0, "Home settings");
+        m.setOnMenuItemClickListener(it -> {
+            switch (it.getItemId()) {
+                case 1: pickAnchor(slot); break;
+                case 2: Anchors.clear(this, slot); refresh(); break;
+                case 3:
+                    try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))); }
+                    catch (Exception ignored) {}
+                    break;
+                case 4: settings(); break;
+            }
+            return true;
+        });
+        m.show();
+    }
+
+    /** Pick any app for an anchor slot (A to Z). */
+    private void pickAnchor(int slot) {
+        List<String> apps = new ArrayList<>();
+        for (String p : allPkgs) if (!HomeStore.special(p) || HomeStore.BHI.equals(p)) apps.add(p);
+        String[] names = new String[apps.size()];
+        for (int i = 0; i < apps.size(); i++) names[i] = HomeStore.label(this, apps.get(i));
+        new AlertDialog.Builder(this)
+                .setTitle("Which app for the " + Anchors.COLOUR_NAMES[slot] + " " + Anchors.SHAPES[slot] + "?")
+                .setItems(names, (d, w) -> { Anchors.set(this, slot, apps.get(w)); refresh(); })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // ------------------------------------------------------------------ cells
@@ -1224,7 +1322,9 @@ public class HomeActivity extends Activity {
         boolean dial = !"digital".equals(hp.getString("clock", "dial"));
         boolean bhiLine = hp.getBoolean("bhi_line", true);
         boolean daily = DailyWallpaper.isOn(this);
+        boolean anchorsOn = Anchors.isOn(this);
         String[] items = {
+                anchorsOn ? "ADHD home (six anchors): on (turn off)" : "ADHD home (six anchors): off (turn on)",
                 "Gold restyle all apps",
                 "Remove the gold restyle",
                 dial ? "Clock: switch to plain digital" : "Clock: switch to the moon-phase watch dial",
@@ -1244,39 +1344,44 @@ public class HomeActivity extends Activity {
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
                     switch (which) {
-                        case 0: goldRestyle(); break;
-                        case 1: removeGold(); break;
-                        case 2: hp.edit().putString("clock", dial ? "digital" : "dial").apply(); refresh(); break;
-                        case 3: hp.edit().putBoolean("bhi_line", !bhiLine).apply(); refresh(); break;
-                        case 4: HomeStore.add(this, "home", HomeStore.BHI); refresh(); break;
-                        case 5: quietIcons(true); break;
-                        case 6: quietIcons(false); break;
-                        case 7:
+                        case 0:
+                            Anchors.setOn(this, !anchorsOn);
+                            if (anchorsOn) hp.edit().remove("cap_0").apply();   // let the grid measure itself again
+                            refresh();
+                            break;
+                        case 1: goldRestyle(); break;
+                        case 2: removeGold(); break;
+                        case 3: hp.edit().putString("clock", dial ? "digital" : "dial").apply(); refresh(); break;
+                        case 4: hp.edit().putBoolean("bhi_line", !bhiLine).apply(); refresh(); break;
+                        case 5: HomeStore.add(this, "home", HomeStore.BHI); refresh(); break;
+                        case 6: quietIcons(true); break;
+                        case 7: quietIcons(false); break;
+                        case 8:
                             DailyWallpaper.setOn(this, false);
                             try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")); }
                             catch (Exception ignored) {}
                             break;
-                        case 8:
+                        case 9:
                             DailyWallpaper.setOn(this, !daily);
                             Toast.makeText(this, daily
                                     ? "Daily wallpaper off. Your current picture stays."
                                     : "Daily wallpaper on: a new picture each day.", Toast.LENGTH_SHORT).show();
                             break;
-                        case 9:
+                        case 10:
                             DailyWallpaper.next(this);
                             Toast.makeText(this, DailyWallpaper.todayName(this), Toast.LENGTH_SHORT).show();
                             break;
-                        case 10: HomeStore.launch(this, HomeStore.CLEAN); break;
-                        case 11: HomeStore.launch(this, HomeStore.TIDY); break;
-                        case 12: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
-                        case 13:
+                        case 11: HomeStore.launch(this, HomeStore.CLEAN); break;
+                        case 12: HomeStore.launch(this, HomeStore.TIDY); break;
+                        case 13: hp.edit().putBoolean("swipe_usual", !usual).apply(); refresh(); break;
+                        case 14:
                             new AlertDialog.Builder(this)
                                     .setTitle("Adding a home page")
                                     .setMessage("Press and hold an app, drag it to the edge of the screen and hold it there for a moment. A new blank page slides in — drop the app on it.\n\nA page disappears by itself once it's empty.")
                                     .setPositiveButton("OK", null)
                                     .show();
                             break;
-                        case 14: HomeStore.launch(this, HomeStore.TIMERS); break;
+                        case 15: HomeStore.launch(this, HomeStore.TIMERS); break;
                     }
                 })
                 .show();
