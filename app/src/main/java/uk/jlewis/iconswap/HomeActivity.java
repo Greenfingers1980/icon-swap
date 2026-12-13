@@ -473,7 +473,7 @@ public class HomeActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18), dp(12), dp(18), 0);
         EditText q = new EditText(this);
-        q.setHint("Or type it: pay the bill, Nicola, the green one");
+        q.setHint("Or type it: pay the bill, music, the green one");
         q.setSingleLine(true);
         q.setTextSize(17f);
         root.addView(q, new LinearLayout.LayoutParams(-1, -2));

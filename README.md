@@ -50,7 +50,7 @@ JW Library. The bottom row holds the talk-and-pay apps: Phone, WhatsApp, Gmail, 
 
 **I want to… (5.1)** — the bar under the anchors. Tap it and choose a job (Message, Call, Pay, Study,
 Ask, Read, Listen and watch, Go somewhere, Plan and remember, Buy, Take a photo or make, House and devices,
-Find a file) to see just the apps that do it. Or type: "pay the bill", "Nicola", "the green one".
+Find a file) to see just the apps that do it. Or type: "pay the bill", "music", "the green one".
 
 **You were going to… (5.1)** — whatever you pick in *I want to…* is held for you. If you come back home
 without finishing, a gold line at the top says what you were going to do: tap it to go straight back,
