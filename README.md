@@ -45,9 +45,9 @@ If you change one app's icon by hand, or choose *Go back to original icon*, that
 
 ### Daily wallpaper
 
-J Lewis Home puts up a different picture each day from the seven Quiet Quality wallpapers
-(tweed, houndstooth, guilloché dial, walnut burl, Chesterfield leather, navy pinstripe and
-the high-street family scene), in turn — so one for each day of the week. It changes at
+J Lewis Home puts up a different picture each day from seven wallpapers
+(six polished woods — burr walnut, ribbon mahogany, smoked tiger oak, Macassar ebony,
+burr elm and curly claro walnut — and the high-street family scene), in turn — so one for each day of the week. It changes at
 midnight, or the next time you go home after midnight. Only the home screen changes; the lock screen is left alone.
 
 Press and hold an empty part of the home screen for **Daily wallpaper: on/off** and
