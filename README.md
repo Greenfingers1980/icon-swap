@@ -48,7 +48,7 @@ JW Library. The bottom row holds the talk-and-pay apps: Phone, WhatsApp, Gmail, 
 - The apps that were on your first page move to the next page; nothing is removed.
 - Turn it off or on: press and hold an empty space → **ADHD home (six anchors)**.
 
-**I want to… (5.1)** — the bar under the anchors. Tap it and choose a job (Message, Call, Pay, Study,
+**I want to… (5.1)** — the gold bar just above the bottom row, on every screen (swipe up on it for all apps). Tap it and choose a job (Message, Call, Pay, Study,
 Ask, Read, Listen and watch, Go somewhere, Plan and remember, Buy, Take a photo or make, House and devices,
 Find a file) to see just the apps that do it. Or type: "pay the bill", "music", "the green one".
 

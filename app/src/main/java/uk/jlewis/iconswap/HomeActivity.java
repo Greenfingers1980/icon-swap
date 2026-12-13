@@ -59,6 +59,8 @@ public class HomeActivity extends Activity {
     private FrameLayout root;
     private Pager pager;
     private LinearLayout dots, dock, drawer;
+    private TextView handle;
+    private LinearLayout.LayoutParams handleLp;
     private TextView removeBar;
     private FrameLayout folderOverlay;
     private EditText search;
@@ -182,7 +184,7 @@ public class HomeActivity extends Activity {
         dots.setGravity(Gravity.CENTER);
         col.addView(dots, new LinearLayout.LayoutParams(-1, dp(14)));
 
-        TextView handle = new TextView(this);
+        handle = new TextView(this);
         handle.setText("︿  All apps");
         handle.setGravity(Gravity.CENTER);
         handle.setTextSize(15);
@@ -191,7 +193,8 @@ public class HomeActivity extends Activity {
         shadow(handle);
         handle.setOnClickListener(v -> openDrawer());
         handle.setOnTouchListener((v, e) -> { swipe.onTouchEvent(e); return false; });
-        col.addView(handle, new LinearLayout.LayoutParams(-1, -2));
+        handleLp = new LinearLayout.LayoutParams(-1, -2);
+        col.addView(handle, handleLp);
 
         dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.HORIZONTAL);
@@ -291,7 +294,11 @@ public class HomeActivity extends Activity {
                 first.addView(buildTop());
                 if (Anchors.isOn(this)) {
                     first.addView(buildAnchors(), new LinearLayout.LayoutParams(-1, 0, 1f));
-                    pageViews.add(first);
+                    android.widget.ScrollView fs = new android.widget.ScrollView(this);
+                    fs.setFillViewport(true);
+                    fs.setVerticalScrollBarEnabled(false);
+                    fs.addView(first);
+                    pageViews.add(fs);
                     pageViews.add(buildLessonsPage());    // screen 2: study lessons
                     pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
                     continue;   // no grid on the first page: just the six anchors
@@ -305,6 +312,8 @@ public class HomeActivity extends Activity {
         }
         pager.setPages(pageViews, pages + (Anchors.isOn(this) ? EXTRA_PAGES : 0));
         drawDots();
+
+        styleHandle();
 
         dock.removeAllViews();
         int n = 0;
@@ -393,6 +402,30 @@ public class HomeActivity extends Activity {
         }
     }
 
+    /** With the ADHD home on, the strip above the bottom row is the "I want to…" bar (always on screen). */
+    private void styleHandle() {
+        if (handle == null) return;
+        if (Anchors.isOn(this)) {
+            handle.setText("I want to\u2026");
+            handle.setTextSize(19f);
+            handle.setTextColor(Color.rgb(255, 246, 225));
+            handle.setMinHeight(dp(54));
+            handle.setBackground(Ui.box(this, Color.argb(170, 16, 13, 20), Deco.GOLD, 27));
+            handle.setContentDescription("I want to. Choose a job, such as pay or message. Swipe up for all apps.");
+            handle.setOnClickListener(v -> openWant());
+            handleLp.setMargins(dp(28), dp(6), dp(28), dp(8));
+        } else {
+            handle.setText("\ufe3f  All apps");
+            handle.setTextSize(15f);
+            handle.setMinHeight(dp(36));
+            handle.setBackground(null);
+            handle.setContentDescription("All apps");
+            handle.setOnClickListener(v -> openDrawer());
+            handleLp.setMargins(0, 0, 0, 0);
+        }
+        handle.setLayoutParams(handleLp);
+    }
+
     // ------------------------------------------------------------------ anchors (ADHD home)
 
     /** Six anchors in two rows of three, widely spaced. Each slot keeps its own colour and shape. */
@@ -417,19 +450,6 @@ public class HomeActivity extends Activity {
             lp.setMargins(0, dp(r == 0 ? 0 : 22), 0, 0);
             box.addView(row, lp);
         }
-        TextView want = new TextView(this);
-        want.setText("I want to\u2026");
-        want.setTextSize(19f);
-        want.setTypeface(Deco.text(this));
-        want.setTextColor(Color.rgb(255, 246, 225));
-        want.setGravity(Gravity.CENTER);
-        want.setMinHeight(dp(58));
-        want.setBackground(Ui.box(this, Color.argb(170, 16, 13, 20), Deco.GOLD, 29));
-        want.setContentDescription("I want to. Choose a job, such as pay or message.");
-        want.setOnClickListener(v -> openWant());
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
-        wl.setMargins(dp(28), dp(26), dp(28), 0);
-        box.addView(want, wl);
         return box;
     }
 
@@ -863,6 +883,15 @@ public class HomeActivity extends Activity {
             lp.setMargins(0, dp(10), 0, 0);
             list.addView(b, lp);
         }
+        TextView all = new TextView(this);
+        all.setText("All apps, A to Z");
+        all.setTextSize(17f);
+        all.setTypeface(Deco.text(this));
+        all.setTextColor(Deco.GOLD_LIGHT);
+        all.setGravity(Gravity.CENTER);
+        all.setPadding(0, dp(18), 0, dp(10));
+        all.setOnClickListener(v -> { if (wantDialog != null) wantDialog.dismiss(); openDrawer(); });
+        list.addView(all);
     }
 
     /** The few apps for a job (or a search). Picking one holds the intention, then opens the app. */
