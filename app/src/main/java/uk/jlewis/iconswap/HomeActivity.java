@@ -53,8 +53,8 @@ public class HomeActivity extends Activity {
 
     private static final int EDIT = 11;
     private static final int COLS = 4;
-    /** Screens 2 and 3 (Study, Meetings) sit between the anchors and the app pages. */
-    private static final int EXTRA_PAGES = 2;
+    /** With the ADHD home on: 1 = clock only, 2 = six anchors, 3 = Study, 4 = Meetings, then the app pages. */
+    private static final int EXTRA_PAGES = 3;   // anchors, Study, Meetings
 
     private FrameLayout root;
     private Pager pager;
@@ -210,7 +210,10 @@ public class HomeActivity extends Activity {
     }
 
     /** Clock, date and BHI line: the top of the first page. */
-    private View buildTop() {
+    private View buildTop() { return buildTop(false); }
+
+    /** clean = the uncluttered home: a bigger dial and the date, nothing else. */
+    private View buildTop(boolean clean) {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -226,7 +229,8 @@ public class HomeActivity extends Activity {
         View clock;
         if (dial) {
             DialClock d = new DialClock(this);
-            int size = Math.min(dp(220), Math.round(getResources().getDisplayMetrics().widthPixels * 0.56f));
+            int size = clean ? Math.min(dp(320), Math.round(getResources().getDisplayMetrics().widthPixels * 0.78f))
+                    : Math.min(dp(220), Math.round(getResources().getDisplayMetrics().widthPixels * 0.56f));
             top.addView(d, new LinearLayout.LayoutParams(size, size));
             clock = d;
         } else {
@@ -256,7 +260,7 @@ public class HomeActivity extends Activity {
         shadow(date);
         top.addView(date);
 
-        if (hp().getBoolean("bhi_line", true)) {
+        if (!clean && hp().getBoolean("bhi_line", true)) {
             String last = BhiActivity.lastStudied(this);
             TextView g = new TextView(this);
             g.setText("BHI  ·  Lesson " + BhiActivity.lesson(this) + "  ·  Session " + BhiActivity.session(this)
@@ -291,18 +295,29 @@ public class HomeActivity extends Activity {
             if (pg == 0) {
                 LinearLayout first = new LinearLayout(this);
                 first.setOrientation(LinearLayout.VERTICAL);
-                first.addView(buildTop());
                 if (Anchors.isOn(this)) {
-                    first.addView(buildAnchors(), new LinearLayout.LayoutParams(-1, 0, 1f));
+                    // page 1: the clock and date, nothing else
+                    LinearLayout home = new LinearLayout(this);
+                    home.setOrientation(LinearLayout.VERTICAL);
+                    home.setGravity(Gravity.CENTER);
+                    home.setOnLongClickListener(v -> { settings(); return true; });
+                    home.addView(buildTop(true), new LinearLayout.LayoutParams(-1, -2));
+                    pageViews.add(home);
+                    // page 2: the six anchors (the "I want to…" bar sits under them)
+                    LinearLayout apps = new LinearLayout(this);
+                    apps.setOrientation(LinearLayout.VERTICAL);
+                    apps.setGravity(Gravity.CENTER);
+                    apps.addView(buildAnchors(), new LinearLayout.LayoutParams(-1, -2));
                     android.widget.ScrollView fs = new android.widget.ScrollView(this);
                     fs.setFillViewport(true);
                     fs.setVerticalScrollBarEnabled(false);
-                    fs.addView(first);
+                    fs.addView(apps);
                     pageViews.add(fs);
                     pageViews.add(buildLessonsPage());    // screen 2: study lessons
                     pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
                     continue;   // no grid on the first page: just the six anchors
                 }
+                first.addView(buildTop());
                 first.addView(g, new LinearLayout.LayoutParams(-1, 0, 1f));
                 pageViews.add(first);
             } else {
@@ -379,7 +394,23 @@ public class HomeActivity extends Activity {
         }
     }
 
+    /** Which bits show below the pages: nothing on the clean home, the "I want to…" bar with the anchors. */
+    private void pageChrome() {
+        if (handle == null || dock == null || pager == null) return;
+        boolean on = Anchors.isOn(this);
+        int cur = pager.current;
+        int vis = on && cur == 0 ? View.INVISIBLE : View.VISIBLE;
+        dock.setVisibility(vis);
+        handle.setVisibility(vis);
+        dots.setVisibility(vis);
+        boolean want = on && cur == 1;
+        if (want != handleIsWant) styleHandle(want);
+    }
+
+    private boolean handleIsWant;
+
     private void drawDots() {
+        pageChrome();
         dots.removeAllViews();
         int n = pager.realPages;
         if (n <= 1) return;
@@ -403,9 +434,12 @@ public class HomeActivity extends Activity {
     }
 
     /** With the ADHD home on, the strip above the bottom row is the "I want to…" bar (always on screen). */
-    private void styleHandle() {
+    private void styleHandle() { styleHandle(Anchors.isOn(this) && pager != null && pager.current == 1); }
+
+    private void styleHandle(boolean want) {
         if (handle == null) return;
-        if (Anchors.isOn(this)) {
+        handleIsWant = want;
+        if (want) {
             handle.setText("I want to\u2026");
             handle.setTextSize(19f);
             handle.setTextColor(Color.rgb(255, 246, 225));
@@ -503,7 +537,7 @@ public class HomeActivity extends Activity {
                 m.addView(tv("Meeting preparation", 19, Deco.text(this), CREAM));
                 LocalDateTimeHolder nx = nextMeeting();
                 m.addView(tv(nx.label + " in " + Meetings.countdown(nx.at) + "  \u203a", 14, Deco.text(this), Deco.GOLD_LIGHT));
-                m.setOnClickListener(v -> pager.go(2, true));
+                m.setOnClickListener(v -> pager.go(3, true));
                 addCard(col, m);
             }
             boolean ready = Lessons.isSetUp(this, s);

@@ -58,7 +58,7 @@ or **Done** to clear it. It fades by itself after 45 minutes.
 
 ### Study and Meetings screens (5.2)
 
-With the ADHD home on, swipe once for **Study** and twice for **Meetings**; your app pages follow after.
+With the ADHD home on, home is just the clock and date (5.4). Swipe once for your six anchors and the **I want to…** bar, twice for **Study**, three times for **Meetings**; your app pages follow after. Home always brings you back to the clock.
 
 **Study** has a button for each subject: Personal Bible study, Ministry drill, Meeting preparation, BHI,
 RHS Level 2, Maths, English, Conversation role-play and Business lesson. Each button starts that subject's
