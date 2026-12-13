@@ -25,11 +25,13 @@ public class DialClock extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private boolean ticking;
+    /** 8 beats a second, like a 28,800 vph automatic: the seconds hand sweeps. */
+    private static final long BEAT_MS = 125;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             invalidate();
-            if (ticking) postDelayed(this, 1000 - (System.currentTimeMillis() % 1000));
+            if (ticking) postDelayed(this, BEAT_MS - (System.currentTimeMillis() % BEAT_MS));
         }
     };
 
@@ -136,7 +138,7 @@ public class DialClock extends View {
         // hands
         float h = now.get(Calendar.HOUR) + now.get(Calendar.MINUTE) / 60f;
         float m = now.get(Calendar.MINUTE) + now.get(Calendar.SECOND) / 60f;
-        float s = now.get(Calendar.SECOND);
+        float s = now.get(Calendar.SECOND) + (now.get(Calendar.MILLISECOND) / BEAT_MS) * (BEAT_MS / 1000f);
         breguet(c, cx, cy, h / 12f * 360f, D * 0.52f, R * 0.038f, R);
         breguet(c, cx, cy, m / 60f * 360f, D * 0.80f, R * 0.028f, R);
 

@@ -57,7 +57,7 @@ so your choice isn't replaced. To change the set, swap the pictures in
 
 ### Art Deco edition
 
-- **Moon-phase watch dial** clock (Breguet hands, IIII, date at 3, tonight's moon at 6). Tap for alarms.
+- **Moon-phase watch dial** clock (sweeping seconds at 8 beats a second like a 28,800 vph automatic, Breguet hands, IIII, date at 3, tonight's moon at 6). Tap for alarms.
 - **Art Deco lettering** (Limelight, Poiret One and Josefin Sans, all under the SIL Open Font Licence).
 - **Gold-trimmed dark glass** bottom row.
 - **One-tap gold restyle:** press and hold an empty part of the home screen → *Gold restyle all apps*.
