@@ -46,7 +46,8 @@ final class DailyWallpaper {
     static void check(Context c) {
         if (!isOn(c)) return;
         long today = LocalDate.now().toEpochDay();
-        if (hp(c).getLong("wall_day", -1) == today) return;
+        // Same day and same set of pictures: nothing to do. A new set (after an update) changes it straight away.
+        if (hp(c).getLong("wall_day", -1) == today && setId(c).equals(hp(c).getString("wall_set", ""))) return;
         apply(c, today);
     }
 
@@ -66,6 +67,9 @@ final class DailyWallpaper {
         return n.replace('_', ' ');
     }
 
+    /** The names of the pictures in the app, so an update with new pictures is noticed. */
+    private static String setId(Context c) { return String.join("|", pictures(c)); }
+
     private static int index(Context c, long day, int n) {
         long i = (day + hp(c).getInt("wall_offset", 0)) % n;
         return (int) (i < 0 ? i + n : i);
@@ -83,7 +87,7 @@ final class DailyWallpaper {
                 Bitmap b = BitmapFactory.decodeStream(in);
                 if (b != null) {
                     WallpaperManager.getInstance(app).setBitmap(b, null, true, WallpaperManager.FLAG_SYSTEM);
-                    hp(app).edit().putLong("wall_day", day).apply();
+                    hp(app).edit().putLong("wall_day", day).putString("wall_set", setId(app)).apply();
                     b.recycle();
                 }
             } catch (Exception ignored) {
