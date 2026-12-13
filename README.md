@@ -65,9 +65,9 @@ RHS Level 2, Maths, English, Conversation role-play and Business lesson. Each bu
 own Claude lesson task when you choose, and opens it in Claude. The lesson opens with "Where you are":
 how far behind or ahead you are and a kind plan to catch up. The button shows when you last did it and your pace.
 
-Setting a button up (once per Claude task): press **Set up** → **Open Claude tasks** → open the task →
-Add another trigger → API → Generate token, then paste the URL and token into the app. Remove the task's
-Schedule trigger on the same screen so it stops arriving by itself. Maths and English share one task.
+**Start** opens Claude with a short request already typed in: tap send, and Claude starts that subject's
+own scheduled lesson task straight away (passing it the "where you are" note). The lesson then arrives just
+as the scheduled one does. Nothing to set up.
 
 **Meetings** shows the next midweek meeting (Our Christian Life and Ministry) and Watchtower study, each with
 its date, a live countdown and "Study it by …", turning amber in the last 24 hours. The midweek card lists the

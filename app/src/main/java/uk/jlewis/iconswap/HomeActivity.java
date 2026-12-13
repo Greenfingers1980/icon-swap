@@ -540,7 +540,7 @@ public class HomeActivity extends Activity {
                 m.setOnClickListener(v -> pager.go(3, true));
                 addCard(col, m);
             }
-            boolean ready = Lessons.isSetUp(this, s);
+            boolean ready = true;
             LinearLayout c = card();
             c.setOrientation(LinearLayout.HORIZONTAL);
             c.setGravity(Gravity.CENTER_VERTICAL);
@@ -559,11 +559,10 @@ public class HomeActivity extends Activity {
             View.OnClickListener start = v -> startLesson(s);
             c.setOnClickListener(start);
             go.setOnClickListener(start);
-            c.setOnLongClickListener(v -> { lessonMenu(v, s); return true; });
             c.setContentDescription(s.name + ". " + st);
             addCard(col, c);
         }
-        TextView hint = tv("Press and hold a subject to change its link", 13, Deco.text(this), Color.argb(170, 243, 221, 164));
+        TextView hint = tv("Start opens Claude with the request typed in: just tap send", 13, Deco.text(this), Color.argb(170, 243, 221, 164));
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, dp(12), 0, 0);
         shadow(hint);
@@ -577,91 +576,29 @@ public class HomeActivity extends Activity {
         col.addView(c, lp);
     }
 
-    private void lessonMenu(View anchor, Lessons.Subject s) {
-        PopupMenu m = new PopupMenu(this, anchor);
-        m.getMenu().add(0, 1, 0, "Set up its link and token");
-        if (Lessons.isSetUp(this, s)) m.getMenu().add(0, 2, 0, "Forget its link");
-        m.getMenu().add(0, 3, 0, "Open my Claude tasks");
-        m.setOnMenuItemClickListener(it -> {
-            switch (it.getItemId()) {
-                case 1: setUpLesson(s); break;
-                case 2: Lessons.forget(this, s); refresh(); break;
-                case 3: openLink("https://claude.ai/code/routines"); break;
-            }
-            return true;
-        });
-        m.show();
-    }
-
     private void openLink(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (Exception e) { Toast.makeText(this, "Couldn't open that link.", Toast.LENGTH_SHORT).show(); }
     }
 
+    /** Opens Claude with the request typed in; he taps send and Claude starts the lesson task. */
     private void startLesson(Lessons.Subject s) {
-        if (!Lessons.isSetUp(this, s)) { setUpLesson(s); return; }
-        Toast.makeText(this, "Starting your " + s.name + " lesson\u2026", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            try {
-                String link = Lessons.fire(this, s);
-                Lessons.markStarted(this, s);
-                runOnUiThread(() -> { openLink(link); refresh(); });
-            } catch (Exception e) {
-                String why = e.getMessage() == null || e instanceof java.io.IOException
-                        ? "Couldn't reach Claude. Check you're online and try again." : e.getMessage();
-                runOnUiThread(() -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                        .setTitle(s.name)
-                        .setMessage(why)
-                        .setPositiveButton("OK", null)
-                        .setNeutralButton("Set up again", (d, w) -> setUpLesson(s))
-                        .show());
-            }
-        }).start();
-    }
-
-    /** Paste in the task's API link and token. Accepts the whole curl example too: both are picked out of it. */
-    private void setUpLesson(Lessons.Subject s) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(22), dp(8), dp(22), 0);
-        TextView how = new TextView(this);
-        how.setTextSize(15f);
-        how.setText(""
-                + "This button starts your Claude task \u201c" + s.task + "\u201d.\n\n"
-                  + "1. Tap Open Claude tasks.\n"
-                  + "2. Open that task \u2192 Add another trigger \u2192 API \u2192 Generate token.\n"
-                  + "3. Copy the URL and the token and paste them below (the token is only shown once).\n"
-                  + "4. To stop the lesson arriving by itself, remove the task's Schedule trigger on the same screen."
-                  + (s.routine.equals("skills") ? "\n\nMaths and English share this task, so one link sets up both." : ""));
-        box.addView(how);
-        EditText url = new EditText(this);
-        url.setHint("URL (https://api.anthropic.com/\u2026/fire)");
-        url.setSingleLine(true);
-        url.setText(Lessons.url(this, s));
-        box.addView(url);
-        EditText tok = new EditText(this);
-        tok.setHint("Token (sk-ant-oat01-\u2026)");
-        tok.setSingleLine(true);
-        tok.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        box.addView(tok);
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Set up: " + s.name)
-                .setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    String all = url.getText() + " " + tok.getText();
-                    java.util.regex.Matcher mu = java.util.regex.Pattern.compile("https://\\S+?/fire").matcher(all);
-                    java.util.regex.Matcher mt = java.util.regex.Pattern.compile("sk-ant-[A-Za-z0-9_\\-]+").matcher(all);
-                    if (!mu.find() || !mt.find()) {
-                        Toast.makeText(this, "That needs both the URL (ending /fire) and the token (sk-ant-\u2026).", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    Lessons.setUp(this, s, mu.group(), mt.group());
-                    Toast.makeText(this, s.name + " is ready. Tap Start.", Toast.LENGTH_SHORT).show();
-                    refresh();
-                })
-                .setNeutralButton("Open Claude tasks", (d, w) -> openLink("https://claude.ai/code/routines"))
-                .setNegativeButton("Cancel", null)
-                .show();
+        String msg = Lessons.message(this, s);
+        Lessons.markStarted(this, s);
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, msg).setPackage("com.anthropic.claude")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(send);
+            Toast.makeText(this, "Tap send in Claude to start your " + s.name + " lesson.", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            // Claude didn't take a shared message: copy it, open Claude, and say to paste.
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lesson", msg));
+            if (!HomeStore.launch(this, "com.anthropic.claude")) openLink("https://claude.ai/new");
+            Toast.makeText(this, "Request copied. In Claude, start a new chat, paste and send.", Toast.LENGTH_LONG).show();
+        }
+        refresh();
     }
 
     // ------------------------------------------------------------------ screen 3: the next meetings

@@ -3,20 +3,13 @@ package uk.jlewis.iconswap;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 /**
- * Study lessons on demand. Each subject starts one of Matthew's Claude lesson tasks through that
- * task's own API link (set up once at claude.ai/code/routines), so the lesson is exactly the one he
- * already gets, with its trackers and course files, just when he chooses rather than at a set time.
+ * Study lessons on demand. Each button opens Claude with a ready-typed request to start that subject's
+ * own scheduled lesson task now, so the lesson is exactly the one he already gets, with its trackers
+ * and course files, just when he chooses rather than at a set time.
  */
 final class Lessons {
 
@@ -42,23 +35,31 @@ final class Lessons {
             new Subject("business", "Business lesson", "Business lesson", "business", 2, null),
     };
 
+    /** Each subject's Claude scheduled task, by routine. */
+    static String taskId(Subject s) {
+        switch (s.routine) {
+            case "bible": return "trig_01SRs46MMuTJhgEyuaxNZZzL";
+            case "ministry": return "trig_01AdW9SdQJwwyG3LkWpQAi2b";
+            case "bhi": return "trig_01MwnuxBb2hibbYNTrZjAdhk";
+            case "rhs": return "trig_01RyaKPNZYRxPwaotP2usf7Y";
+            case "skills": return "trig_01XokeeK1DcTkGwWhtLVHLvf";
+            case "roleplay": return "trig_018w5zjh9LHMjfyBQ2KVoZJm";
+            case "business": return "trig_019r5wvMinbXnZxDci2GUx66";
+            default: return "";
+        }
+    }
+
+    /**
+     * The message the button puts into Claude: asks Claude to start the lesson task now and pass the
+     * "where you are" note into it. The lesson then arrives exactly as the scheduled one does.
+     */
+    static String message(Context c, Subject s) {
+        return "Please start my " + s.name + " lesson now. Run my scheduled task \u201c" + s.task + "\u201d (" + taskId(s)
+                + ") straight away with fire_trigger, passing the note below as its text. Then just tell me in one line that it\u2019s on its way.\n\n"
+                + "Note for the lesson: " + note(c, s);
+    }
+
     private static SharedPreferences p(Context c) { return c.getSharedPreferences("lessons", Context.MODE_PRIVATE); }
-
-    // ---- the link and token for each Claude task ----
-
-    static boolean isSetUp(Context c, Subject s) {
-        return !p(c).getString("url_" + s.routine, "").isEmpty() && !p(c).getString("token_" + s.routine, "").isEmpty();
-    }
-
-    static String url(Context c, Subject s) { return p(c).getString("url_" + s.routine, ""); }
-
-    static void setUp(Context c, Subject s, String url, String token) {
-        p(c).edit().putString("url_" + s.routine, url.trim()).putString("token_" + s.routine, token.trim()).apply();
-    }
-
-    static void forget(Context c, Subject s) {
-        p(c).edit().remove("url_" + s.routine).remove("token_" + s.routine).apply();
-    }
 
     // ---- pace ----
 
@@ -126,38 +127,4 @@ final class Lessons {
         return b.toString();
     }
 
-    /** Starts the lesson. Returns the Claude session link to open. Throws with a plain-English reason. */
-    static String fire(Context c, Subject s) throws Exception {
-        String url = p(c).getString("url_" + s.routine, ""), token = p(c).getString("token_" + s.routine, "");
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setRequestMethod("POST");
-        h.setConnectTimeout(15000);
-        h.setReadTimeout(30000);
-        h.setDoOutput(true);
-        h.setRequestProperty("Authorization", "Bearer " + token);
-        h.setRequestProperty("anthropic-version", "2023-06-01");
-        h.setRequestProperty("anthropic-beta", "experimental-cc-routine-2026-04-01");
-        h.setRequestProperty("Content-Type", "application/json");
-        byte[] body = new JSONObject().put("text", note(c, s)).toString().getBytes(StandardCharsets.UTF_8);
-        try (OutputStream o = h.getOutputStream()) { o.write(body); }
-        int code = h.getResponseCode();
-        String text = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
-        if (code == 401 || code == 403) throw new Exception("Claude didn't accept the token. Make a new one for \"" + s.task + "\" and paste it in again.");
-        if (code == 404) throw new Exception("Claude couldn't find that lesson task. Check the link for \"" + s.task + "\".");
-        if (code == 429) throw new Exception("Too many lessons started today for this task. Try again later.");
-        if (code >= 400) throw new Exception("Claude said no (" + code + "). Try again in a minute.");
-        JSONObject j = new JSONObject(text);
-        String session = j.optString("claude_code_session_url", "");
-        return session.isEmpty() ? "https://claude.ai/code" : session;
-    }
-
-    private static String read(InputStream in) throws Exception {
-        if (in == null) return "";
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        in.close();
-        return out.toString("UTF-8");
-    }
 }
