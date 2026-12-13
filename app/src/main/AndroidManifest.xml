@@ -25,6 +25,10 @@
     <!-- Daily wallpaper: puts a new home-screen picture up each day -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
+    <!-- Study sync: lesson starts and meeting "Prepared" ticks go into Google Calendar, shared by phone and tablet -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
     <!-- Clean Sweep: find leftover bins and thumbnails (you switch this on in Settings) -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

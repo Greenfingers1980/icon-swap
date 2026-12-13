@@ -18,7 +18,10 @@ import java.util.Arrays;
  */
 final class DailyWallpaper {
 
-    private static final String DIR = "wallpapers";
+    /** Tablets (600dp and wider) use the wide, bookmatched set; phones the tall set. */
+    static String dir(Context c) {
+        return c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? "wallpapers_wide" : "wallpapers";
+    }
     private static volatile boolean busy;
 
     private DailyWallpaper() {}
@@ -35,7 +38,7 @@ final class DailyWallpaper {
     /** The pictures, in name order (01_…, 02_…, …). */
     static String[] pictures(Context c) {
         try {
-            String[] names = c.getAssets().list(DIR);
+            String[] names = c.getAssets().list(dir(c));
             if (names == null) return new String[0];
             Arrays.sort(names);
             return names;
@@ -68,7 +71,7 @@ final class DailyWallpaper {
     }
 
     /** The names of the pictures in the app, so an update with new pictures is noticed. */
-    private static String setId(Context c) { return String.join("|", pictures(c)); }
+    private static String setId(Context c) { return dir(c) + ":" + String.join("|", pictures(c)); }
 
     private static int index(Context c, long day, int n) {
         long i = (day + hp(c).getInt("wall_offset", 0)) % n;
@@ -83,7 +86,7 @@ final class DailyWallpaper {
         final String name = p[index(app, day, p.length)];
         busy = true;
         new Thread(() -> {
-            try (InputStream in = app.getAssets().open(DIR + "/" + name)) {
+            try (InputStream in = app.getAssets().open(dir(app) + "/" + name)) {
                 Bitmap b = BitmapFactory.decodeStream(in);
                 if (b != null) {
                     WallpaperManager.getInstance(app).setBitmap(b, null, true, WallpaperManager.FLAG_SYSTEM);

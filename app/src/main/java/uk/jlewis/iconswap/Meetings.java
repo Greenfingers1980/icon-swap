@@ -83,8 +83,19 @@ final class Meetings {
     // ---- prepared ticks (one per meeting date) ----
 
     private static String key(String kind, LocalDateTime at) { return "prep_" + kind + "_" + at.toLocalDate(); }
-    static boolean prepared(Context c, String kind, LocalDateTime at) { return p(c).getBoolean(key(kind, at), false); }
-    static void setPrepared(Context c, String kind, LocalDateTime at, boolean on) { p(c).edit().putBoolean(key(kind, at), on).apply(); }
+    /** Ticked on this device, or on the other one (through the shared calendar). */
+    static boolean prepared(Context c, String kind, LocalDateTime at) {
+        String k = key(kind, at);
+        if (p(c).contains(k)) return p(c).getBoolean(k, false);
+        return StudySync.isPrepared(kind + "_" + at.toLocalDate());
+    }
+
+    static void setPrepared(Context c, String kind, LocalDateTime at, boolean on) {
+        p(c).edit().putBoolean(key(kind, at), on).apply();
+        final Context app = c.getApplicationContext();
+        String label = (MIDWEEK.equals(kind) ? "midweek meeting" : "Watchtower study") + " " + at.toLocalDate();
+        new Thread(() -> { StudySync.setPrepared(app, kind + "_" + at.toLocalDate(), label, at.toLocalDate(), on); StudySync.nudge(app); }).start();
+    }
 
     // ---- the week's material ----
 

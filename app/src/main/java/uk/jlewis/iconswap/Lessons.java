@@ -65,27 +65,45 @@ final class Lessons {
 
     private static long today() { return LocalDate.now().toEpochDay(); }
 
-    static long lastDay(Context c, Subject s) { return p(c).getLong("last_" + s.id, -1); }
-
-    /** Lessons started on different days since the first one from the launcher. */
-    static int done(Context c, Subject s) { return p(c).getInt("done_" + s.id, 0); }
-
-    static void markStarted(Context c, Subject s) {
-        SharedPreferences sp = p(c);
-        long t = today();
-        SharedPreferences.Editor e = sp.edit();
-        if (sp.getLong("first_" + s.id, -1) < 0) e.putLong("first_" + s.id, t);
-        if (sp.getLong("last_" + s.id, -1) != t) e.putInt("done_" + s.id, sp.getInt("done_" + s.id, 0) + 1);
-        e.putLong("last_" + s.id, t).apply();
+    /** Days a lesson was started: this device's own record plus the shared calendar (phone and tablet). */
+    static java.util.Set<Long> days(Context c, Subject s) {
+        java.util.Set<Long> d = new java.util.HashSet<>();
+        for (String x : p(c).getStringSet("days_" + s.id, new java.util.HashSet<>())) {
+            try { d.add(Long.parseLong(x)); } catch (Exception ignored) {}
+        }
+        long oldLast = p(c).getLong("last_" + s.id, -1), oldFirst = p(c).getLong("first_" + s.id, -1);   // from 5.2–5.5
+        if (oldLast >= 0) d.add(oldLast);
+        if (oldFirst >= 0) d.add(oldFirst);
+        d.addAll(StudySync.lessonDays(s.id));
+        return d;
     }
 
-    /** Positive = lessons behind the planned pace, negative = ahead, since the first launcher lesson. */
+    static long lastDay(Context c, Subject s) {
+        long m = -1;
+        for (long d : days(c, s)) m = Math.max(m, d);
+        return m;
+    }
+
+    /** Lessons started on different days. */
+    static int done(Context c, Subject s) { return days(c, s).size(); }
+
+    static void markStarted(Context c, Subject s) {
+        java.util.Set<String> d = new java.util.HashSet<>(p(c).getStringSet("days_" + s.id, new java.util.HashSet<>()));
+        d.add(String.valueOf(today()));
+        p(c).edit().putStringSet("days_" + s.id, d).apply();
+        final Context app = c.getApplicationContext();
+        new Thread(() -> { StudySync.recordLesson(app, s.id, s.name); StudySync.nudge(app); }).start();
+    }
+
+    /** Positive = lessons behind the planned pace, negative = ahead, since the first lesson from a button. */
     static int behind(Context c, Subject s) {
-        long first = p(c).getLong("first_" + s.id, -1);
-        if (first < 0) return 0;
-        long days = today() - first + 1;
-        int expected = (int) Math.ceil(days * s.perWeek / 7.0);
-        return expected - done(c, s);
+        java.util.Set<Long> d = days(c, s);
+        if (d.isEmpty()) return 0;
+        long first = Long.MAX_VALUE;
+        for (long x : d) first = Math.min(first, x);
+        long span = today() - first + 1;
+        int expected = (int) Math.ceil(span * s.perWeek / 7.0);
+        return expected - d.size();
     }
 
     /** One short line for the button, e.g. "Last: 2 days ago · 1 behind". */

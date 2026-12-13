@@ -148,6 +148,7 @@ public class HomeActivity extends Activity {
         refresh();
         GuardService.sync(this);
         DailyWallpaper.check(this);
+        syncInBackground();
         handler.removeCallbacks(midnight);
         handler.postDelayed(midnight, DailyWallpaper.msToMidnight());
     }
@@ -583,6 +584,7 @@ public class HomeActivity extends Activity {
 
     /** Opens Claude with the request typed in; he taps send and Claude starts the lesson task. */
     private void startLesson(Lessons.Subject s) {
+        setUpSync(false);
         String msg = Lessons.message(this, s);
         Lessons.markStarted(this, s);
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -599,6 +601,68 @@ public class HomeActivity extends Activity {
             Toast.makeText(this, "Request copied. In Claude, start a new chat, paste and send.", Toast.LENGTH_LONG).show();
         }
         refresh();
+    }
+
+    // ------------------------------------------------------------------ study sync (Google Calendar)
+
+    private static final int REQ_CALENDAR = 41;
+    private boolean syncAsked;
+
+    private void syncInBackground() {
+        if (!StudySync.allowed(this)) return;
+        new Thread(() -> { if (StudySync.refresh(this)) runOnUiThread(this::refresh); }).start();
+    }
+
+    /** Asks for calendar access, then which Google account, once. explicit = from the settings menu. */
+    private void setUpSync(boolean explicit) {
+        if (!explicit && (syncAsked || hp().getBoolean("sync_declined", false))) { if (StudySync.allowed(this) && !StudySync.ready(this)) chooseSyncAccount(); return; }
+        syncAsked = true;
+        if (!StudySync.allowed(this)) {
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Keep study in step")
+                    .setMessage("To share your lesson pace and meeting ticks between your phone and tablet, J Lewis Home "
+                            + "adds small entries to your Google Calendar (\u201cStudy: BHI\u201d, \u201cPrepared: \u2026\u201d). "
+                            + "Both devices read them back.\n\nAllow calendar access on the next screen.")
+                    .setPositiveButton("Continue", (d, w) -> requestPermissions(new String[]{
+                            android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR}, REQ_CALENDAR))
+                    .setNegativeButton("Not now", (d, w) -> hp().edit().putBoolean("sync_declined", true).apply())
+                    .show();
+            return;
+        }
+        if (explicit || !StudySync.ready(this)) chooseSyncAccount();
+    }
+
+    private void chooseSyncAccount() {
+        List<String> accs = StudySync.googleAccounts(this);
+        if (accs.isEmpty()) {
+            Toast.makeText(this, "No Google account calendar found on this device.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] names = accs.toArray(new String[0]);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Which Google account? Pick the same one on your phone and tablet.")
+                .setItems(names, (d, w) -> {
+                    StudySync.setAccount(this, names[w]);
+                    hp().edit().remove("sync_declined").apply();
+                    Toast.makeText(this, "Study sync is on: " + names[w], Toast.LENGTH_SHORT).show();
+                    syncInBackground();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != REQ_CALENDAR) return;
+        if (StudySync.allowed(this)) {
+            hp().edit().remove("sync_declined").apply();
+            if (!StudySync.ready(this)) chooseSyncAccount();
+            else { Toast.makeText(this, "Study sync is on: " + StudySync.account(this), Toast.LENGTH_SHORT).show(); syncInBackground(); }
+        } else {
+            hp().edit().putBoolean("sync_declined", true).apply();
+        }
     }
 
     // ------------------------------------------------------------------ screen 3: the next meetings
@@ -712,7 +776,7 @@ public class HomeActivity extends Activity {
         row.addView(chip("JW Library", v -> {
             if (!HomeStore.launch(this, "org.jw.jwlibrary.mobile")) Toast.makeText(this, "JW Library isn't installed.", Toast.LENGTH_SHORT).show();
         }), new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(chip(done ? "Undo" : "Prepared", v -> { Meetings.setPrepared(this, m.kind, m.at, !done); fillMeetings(col); }),
+        row.addView(chip(done ? "Undo" : "Prepared", v -> { setUpSync(false); Meetings.setPrepared(this, m.kind, m.at, !done); fillMeetings(col); }),
                 new LinearLayout.LayoutParams(0, -2, 1f));
         c.addView(row);
         return c;
@@ -1845,7 +1909,8 @@ public class HomeActivity extends Activity {
                 "App Tidy (fewer apps)",
                 usual ? "Swipe: finger right for the next page" : "Swipe: finger left for the next page (the usual way)",
                 "How to add a home page",
-                "App Timers (daily limits for shopping apps)"};
+                "App Timers (daily limits for shopping apps)",
+                StudySync.ready(this) ? "Study sync (phone and tablet): " + StudySync.account(this) : "Study sync (phone and tablet): set up"};
         new AlertDialog.Builder(this)
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
@@ -1888,6 +1953,7 @@ public class HomeActivity extends Activity {
                                     .show();
                             break;
                         case 15: HomeStore.launch(this, HomeStore.TIMERS); break;
+                        case 16: setUpSync(true); break;
                     }
                 })
                 .show();

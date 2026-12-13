@@ -75,6 +75,17 @@ week's Bible reading and parts; the Watchtower card shows the study article. **R
 wol.jw.org, **JW Library** opens the app, and **Prepared** ticks it off. Press and hold "Meetings" to set your
 meeting times (starting at Thu 19:25 and Sun 10:00).
 
+### Phone and tablet (5.6)
+
+The same app works on an Android tablet. Tablets (600dp wide and up) use the wide, bookmatched wood
+set and the full high-street picture; phones use the tall set.
+
+**Study sync:** lesson pace and meeting "Prepared" ticks are shared between phone and tablet through
+Google Calendar, which both already sync. Starting a lesson adds a 30-minute "Study: BHI" entry; ticking
+Prepared adds an all-day "Prepared: …" entry. The first time, the app asks for calendar access and which
+Google account to use — pick the same account on both devices. Change it later: press and hold an empty
+space → **Study sync (phone and tablet)**.
+
 ### Quiet Quality icons
 
 The app carries the Quiet Quality icon pack (81 icons) and puts it on every matching app
