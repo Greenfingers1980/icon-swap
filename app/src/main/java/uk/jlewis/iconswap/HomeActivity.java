@@ -211,6 +211,12 @@ public class HomeActivity extends Activity {
         top.setGravity(Gravity.CENTER_HORIZONTAL);
         top.setPadding(dp(24), dp(14), dp(24), dp(4));
         top.setOnLongClickListener(v -> { settings(); return true; });
+        View thread = threadBar();
+        if (thread != null) {
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+            tl.setMargins(0, 0, 0, dp(10));
+            top.addView(thread, tl);
+        }
         boolean dial = !"digital".equals(hp().getString("clock", "dial"));
         View clock;
         if (dial) {
@@ -407,7 +413,163 @@ public class HomeActivity extends Activity {
             lp.setMargins(0, dp(r == 0 ? 0 : 22), 0, 0);
             box.addView(row, lp);
         }
+        TextView want = new TextView(this);
+        want.setText("I want to\u2026");
+        want.setTextSize(19f);
+        want.setTypeface(Deco.text(this));
+        want.setTextColor(Color.rgb(255, 246, 225));
+        want.setGravity(Gravity.CENTER);
+        want.setMinHeight(dp(58));
+        want.setBackground(Ui.box(this, Color.argb(170, 16, 13, 20), Deco.GOLD, 29));
+        want.setContentDescription("I want to. Choose a job, such as pay or message.");
+        want.setOnClickListener(v -> openWant());
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2);
+        wl.setMargins(dp(28), dp(26), dp(28), 0);
+        box.addView(want, wl);
         return box;
+    }
+
+    // ------------------------------------------------------------------ "I want to…" and the intention thread
+
+    /** "You were going to: …" — shown when you come back home with something unfinished. */
+    private View threadBar() {
+        String[] held = Want.held(this);
+        if (held == null) return null;
+        String text = held[0], pkg = held[1];
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), dp(6), dp(6), dp(6));
+        bar.setBackground(Ui.box(this, Color.argb(190, 16, 13, 20), Deco.GOLD, 16));
+        TextView t = new TextView(this);
+        t.setText("You were going to: " + text);
+        t.setTextSize(15f);
+        t.setTypeface(Deco.text(this));
+        t.setTextColor(Deco.GOLD_LIGHT);
+        t.setMaxLines(2);
+        t.setPadding(0, dp(8), dp(8), dp(8));
+        bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        bar.setOnClickListener(v -> { if (!pkg.isEmpty()) open(pkg); });
+        TextView ok = new TextView(this);
+        ok.setText("Done");
+        ok.setTextSize(15f);
+        ok.setTypeface(Deco.text(this));
+        ok.setTextColor(Color.rgb(255, 246, 225));
+        ok.setGravity(Gravity.CENTER);
+        ok.setPadding(dp(16), dp(10), dp(16), dp(10));
+        ok.setBackground(Ui.box(this, Color.argb(60, 212, 175, 95), 0, 14));
+        ok.setContentDescription("Done, clear this");
+        ok.setOnClickListener(v -> { Want.done(this); refresh(); });
+        bar.addView(ok, new LinearLayout.LayoutParams(-2, -2));
+        bar.setContentDescription("You were going to: " + text + ". Tap to go back to it.");
+        return bar;
+    }
+
+    private AlertDialog wantDialog;
+
+    /** The jobs, big and few. Typing searches jobs, names and anchor colours ("the green one"). */
+    private void openWant() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(12), dp(18), 0);
+        EditText q = new EditText(this);
+        q.setHint("Or type it: pay the bill, Nicola, the green one");
+        q.setSingleLine(true);
+        q.setTextSize(17f);
+        root.addView(q, new LinearLayout.LayoutParams(-1, -2));
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sc.addView(list);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(420));
+        root.addView(sc, sl);
+        showJobs(list);
+        q.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence a, int b, int c, int d) {}
+            @Override public void onTextChanged(CharSequence a, int b, int c, int d) {}
+            @Override public void afterTextChanged(Editable e) {
+                String text = e.toString().trim();
+                if (text.isEmpty()) showJobs(list);
+                else showApps(list, null, Want.search(HomeActivity.this, text, allPkgs), capFirst(text));
+            }
+        });
+        wantDialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("I want to\u2026")
+                .setView(root)
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private static String capFirst(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+
+    private void showJobs(LinearLayout list) {
+        list.removeAllViews();
+        for (Want.Job j : Want.jobs(this)) {
+            TextView b = new TextView(this);
+            b.setText(j.name);
+            b.setTextSize(20f);
+            b.setTypeface(Deco.text(this));
+            b.setTextColor(Color.rgb(255, 246, 225));
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            b.setPadding(dp(18), 0, dp(18), 0);
+            b.setMinHeight(dp(58));
+            b.setBackground(Ui.box(this, Color.argb(40, 212, 175, 95), Color.argb(120, 212, 175, 95), 14));
+            b.setOnClickListener(v -> showApps(list, j, Want.apps(this, j), null));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMargins(0, dp(10), 0, 0);
+            list.addView(b, lp);
+        }
+    }
+
+    /** The few apps for a job (or a search). Picking one holds the intention, then opens the app. */
+    private void showApps(LinearLayout list, Want.Job job, List<String> apps, String typed) {
+        list.removeAllViews();
+        if (job != null) {
+            TextView back = new TextView(this);
+            back.setText("\u2039  " + job.name);
+            back.setTextSize(17f);
+            back.setTypeface(Deco.text(this));
+            back.setTextColor(Deco.GOLD_LIGHT);
+            back.setPadding(dp(4), dp(14), dp(4), dp(6));
+            back.setOnClickListener(v -> showJobs(list));
+            list.addView(back);
+        }
+        if (apps.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText("Nothing found. Try another word, or close and look in All apps.");
+            none.setTextSize(16f);
+            none.setPadding(dp(4), dp(16), dp(4), dp(16));
+            list.addView(none);
+            return;
+        }
+        List<String> anchors = Anchors.list(this);
+        for (String pkg : apps) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8), dp(8), dp(8), dp(8));
+            row.setMinimumHeight(dp(64));
+            ImageView iv = new ImageView(this);
+            int slot = Anchors.isOn(this) ? anchors.indexOf(pkg) : -1;
+            if (slot >= 0) iv.setImageBitmap(Anchors.icon(this, pkg, slot, dp(48) * 2));
+            else iv.setImageDrawable(HomeStore.icon(this, pkg));
+            row.addView(iv, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            TextView t = new TextView(this);
+            String label = HomeStore.label(this, pkg);
+            t.setText(label);
+            t.setTextSize(19f);
+            t.setTypeface(Deco.text(this));
+            t.setTextColor(Color.rgb(255, 246, 225));
+            t.setPadding(dp(16), 0, 0, 0);
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.setOnClickListener(v -> {
+                String what = typed != null ? typed : job != null ? job.name + " \u00b7 " + label : label;
+                Want.hold(this, what, pkg);
+                if (wantDialog != null) wantDialog.dismiss();
+                open(pkg);
+            });
+            list.addView(row);
+        }
     }
 
     private View anchorCell(int slot, String pkg) {

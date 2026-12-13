@@ -48,6 +48,14 @@ JW Library. The bottom row holds the talk-and-pay apps: Phone, WhatsApp, Gmail, 
 - The apps that were on your first page move to the next page; nothing is removed.
 - Turn it off or on: press and hold an empty space → **ADHD home (six anchors)**.
 
+**I want to… (5.1)** — the bar under the anchors. Tap it and choose a job (Message, Call, Pay, Study,
+Ask, Read, Listen and watch, Go somewhere, Plan and remember, Buy, Take a photo or make, House and devices,
+Find a file) to see just the apps that do it. Or type: "pay the bill", "Nicola", "the green one".
+
+**You were going to… (5.1)** — whatever you pick in *I want to…* is held for you. If you come back home
+without finishing, a gold line at the top says what you were going to do: tap it to go straight back,
+or **Done** to clear it. It fades by itself after 45 minutes.
+
 ### Quiet Quality icons
 
 The app carries the Quiet Quality icon pack (81 icons) and puts it on every matching app
