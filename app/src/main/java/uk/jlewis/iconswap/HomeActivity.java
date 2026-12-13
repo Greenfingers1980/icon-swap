@@ -53,6 +53,8 @@ public class HomeActivity extends Activity {
 
     private static final int EDIT = 11;
     private static final int COLS = 4;
+    /** Screens 2 and 3 (Study, Meetings) sit between the anchors and the app pages. */
+    private static final int EXTRA_PAGES = 2;
 
     private FrameLayout root;
     private Pager pager;
@@ -290,6 +292,8 @@ public class HomeActivity extends Activity {
                 if (Anchors.isOn(this)) {
                     first.addView(buildAnchors(), new LinearLayout.LayoutParams(-1, 0, 1f));
                     pageViews.add(first);
+                    pageViews.add(buildLessonsPage());    // screen 2: study lessons
+                    pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
                     continue;   // no grid on the first page: just the six anchors
                 }
                 first.addView(g, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -299,7 +303,7 @@ public class HomeActivity extends Activity {
             }
             fillGrid(g);
         }
-        pager.setPages(pageViews, pages);
+        pager.setPages(pageViews, pages + (Anchors.isOn(this) ? EXTRA_PAGES : 0));
         drawDots();
 
         dock.removeAllViews();
@@ -427,6 +431,349 @@ public class HomeActivity extends Activity {
         wl.setMargins(dp(28), dp(26), dp(28), 0);
         box.addView(want, wl);
         return box;
+    }
+
+    // ------------------------------------------------------------------ screen 2: study lessons
+
+    private static final int CREAM = Color.rgb(255, 246, 225);
+
+    private TextView tv(String text, float sp, android.graphics.Typeface tf, int colour) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(sp);
+        t.setTypeface(tf);
+        t.setTextColor(colour);
+        return t;
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(18), dp(14), dp(18), dp(14));
+        c.setBackground(Ui.box(this, Color.argb(185, 16, 13, 20), Color.argb(150, 212, 175, 95), 18));
+        return c;
+    }
+
+    private View pageScroll(LinearLayout col) {
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(col);
+        col.setOnLongClickListener(v -> { settings(); return true; });
+        return sv;
+    }
+
+    private View buildLessonsPage() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(18), dp(20), dp(18), dp(24));
+        TextView title = tv("Study", 32, Deco.display(this), Deco.GOLD);
+        title.setGravity(Gravity.CENTER);
+        shadow(title);
+        col.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        TextView sub = tv("Tap a subject to start today's lesson in Claude", 15, Deco.text(this), Deco.GOLD_LIGHT);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, dp(2), 0, dp(14));
+        shadow(sub);
+        col.addView(sub, new LinearLayout.LayoutParams(-1, -2));
+
+        for (Lessons.Subject s : Lessons.SUBJECTS) {
+            if (s.id.equals("bhi")) {   // meeting preparation sits with the spiritual subjects
+                LinearLayout m = card();
+                m.addView(tv("Meeting preparation", 19, Deco.text(this), CREAM));
+                LocalDateTimeHolder nx = nextMeeting();
+                m.addView(tv(nx.label + " in " + Meetings.countdown(nx.at) + "  \u203a", 14, Deco.text(this), Deco.GOLD_LIGHT));
+                m.setOnClickListener(v -> pager.go(2, true));
+                addCard(col, m);
+            }
+            boolean ready = Lessons.isSetUp(this, s);
+            LinearLayout c = card();
+            c.setOrientation(LinearLayout.HORIZONTAL);
+            c.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.addView(tv(s.name, 19, Deco.text(this), CREAM));
+            int behind = Lessons.behind(this, s);
+            String st = ready ? Lessons.status(this, s) : "Tap to set up";
+            words.addView(tv(st, 14, Deco.text(this), behind > 1 ? Color.rgb(240, 180, 90) : Deco.GOLD_LIGHT));
+            c.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView go = tv(ready ? "Start" : "Set up", 16, Deco.text(this), CREAM);
+            go.setGravity(Gravity.CENTER);
+            go.setPadding(dp(18), dp(10), dp(18), dp(10));
+            go.setBackground(Ui.box(this, Color.argb(70, 212, 175, 95), Deco.GOLD, 14));
+            c.addView(go, new LinearLayout.LayoutParams(-2, -2));
+            View.OnClickListener start = v -> startLesson(s);
+            c.setOnClickListener(start);
+            go.setOnClickListener(start);
+            c.setOnLongClickListener(v -> { lessonMenu(v, s); return true; });
+            c.setContentDescription(s.name + ". " + st);
+            addCard(col, c);
+        }
+        TextView hint = tv("Press and hold a subject to change its link", 13, Deco.text(this), Color.argb(170, 243, 221, 164));
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, dp(12), 0, 0);
+        shadow(hint);
+        col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+        return pageScroll(col);
+    }
+
+    private void addCard(LinearLayout col, View c) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(10), 0, 0);
+        col.addView(c, lp);
+    }
+
+    private void lessonMenu(View anchor, Lessons.Subject s) {
+        PopupMenu m = new PopupMenu(this, anchor);
+        m.getMenu().add(0, 1, 0, "Set up its link and token");
+        if (Lessons.isSetUp(this, s)) m.getMenu().add(0, 2, 0, "Forget its link");
+        m.getMenu().add(0, 3, 0, "Open my Claude tasks");
+        m.setOnMenuItemClickListener(it -> {
+            switch (it.getItemId()) {
+                case 1: setUpLesson(s); break;
+                case 2: Lessons.forget(this, s); refresh(); break;
+                case 3: openLink("https://claude.ai/code/routines"); break;
+            }
+            return true;
+        });
+        m.show();
+    }
+
+    private void openLink(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { Toast.makeText(this, "Couldn't open that link.", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private void startLesson(Lessons.Subject s) {
+        if (!Lessons.isSetUp(this, s)) { setUpLesson(s); return; }
+        Toast.makeText(this, "Starting your " + s.name + " lesson\u2026", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                String link = Lessons.fire(this, s);
+                Lessons.markStarted(this, s);
+                runOnUiThread(() -> { openLink(link); refresh(); });
+            } catch (Exception e) {
+                String why = e.getMessage() == null || e instanceof java.io.IOException
+                        ? "Couldn't reach Claude. Check you're online and try again." : e.getMessage();
+                runOnUiThread(() -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                        .setTitle(s.name)
+                        .setMessage(why)
+                        .setPositiveButton("OK", null)
+                        .setNeutralButton("Set up again", (d, w) -> setUpLesson(s))
+                        .show());
+            }
+        }).start();
+    }
+
+    /** Paste in the task's API link and token. Accepts the whole curl example too: both are picked out of it. */
+    private void setUpLesson(Lessons.Subject s) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        TextView how = new TextView(this);
+        how.setTextSize(15f);
+        how.setText(s.routine.equals("bible")
+                ? "There isn't a Personal Bible study task in Claude yet. Ask Claude to set one up, then come back here.\n\n"
+                  + "When it exists, add an API trigger to it as below.\n\n"
+                  + "1. Tap Open Claude tasks.\n2. Open the task \u2192 Add another trigger \u2192 API \u2192 Generate token.\n3. Paste the URL and the token below."
+                : "This button starts your Claude task \u201c" + s.task + "\u201d.\n\n"
+                  + "1. Tap Open Claude tasks.\n"
+                  + "2. Open that task \u2192 Add another trigger \u2192 API \u2192 Generate token.\n"
+                  + "3. Copy the URL and the token and paste them below (the token is only shown once).\n"
+                  + "4. To stop the lesson arriving by itself, remove the task's Schedule trigger on the same screen."
+                  + (s.routine.equals("skills") ? "\n\nMaths and English share this task, so one link sets up both." : ""));
+        box.addView(how);
+        EditText url = new EditText(this);
+        url.setHint("URL (https://api.anthropic.com/\u2026/fire)");
+        url.setSingleLine(true);
+        url.setText(Lessons.url(this, s));
+        box.addView(url);
+        EditText tok = new EditText(this);
+        tok.setHint("Token (sk-ant-oat01-\u2026)");
+        tok.setSingleLine(true);
+        tok.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        box.addView(tok);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Set up: " + s.name)
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String all = url.getText() + " " + tok.getText();
+                    java.util.regex.Matcher mu = java.util.regex.Pattern.compile("https://\\S+?/fire").matcher(all);
+                    java.util.regex.Matcher mt = java.util.regex.Pattern.compile("sk-ant-[A-Za-z0-9_\\-]+").matcher(all);
+                    if (!mu.find() || !mt.find()) {
+                        Toast.makeText(this, "That needs both the URL (ending /fire) and the token (sk-ant-\u2026).", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Lessons.setUp(this, s, mu.group(), mt.group());
+                    Toast.makeText(this, s.name + " is ready. Tap Start.", Toast.LENGTH_SHORT).show();
+                    refresh();
+                })
+                .setNeutralButton("Open Claude tasks", (d, w) -> openLink("https://claude.ai/code/routines"))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ screen 3: the next meetings
+
+    private static final class LocalDateTimeHolder {
+        final String kind, label; final java.time.LocalDateTime at;
+        LocalDateTimeHolder(String kind, String label, java.time.LocalDateTime at) { this.kind = kind; this.label = label; this.at = at; }
+    }
+
+    private LocalDateTimeHolder nextMeeting() {
+        java.time.LocalDateTime mid = Meetings.next(this, Meetings.MIDWEEK), wk = Meetings.next(this, Meetings.WEEKEND);
+        return mid.isBefore(wk) ? new LocalDateTimeHolder(Meetings.MIDWEEK, "Midweek meeting", mid)
+                : new LocalDateTimeHolder(Meetings.WEEKEND, "Watchtower study", wk);
+    }
+
+    private final java.util.Set<String> fetching = new java.util.HashSet<>();
+
+    private View buildMeetingsPage() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(18), dp(20), dp(18), dp(24));
+        fillMeetings(col);
+        Runnable tick = new Runnable() {
+            @Override public void run() { fillMeetings(col); handler.postDelayed(this, 60_000); }
+        };
+        col.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { handler.postDelayed(tick, 60_000); }
+            @Override public void onViewDetachedFromWindow(View v) { handler.removeCallbacks(tick); }
+        });
+        return pageScroll(col);
+    }
+
+    private void fillMeetings(LinearLayout col) {
+        col.removeAllViews();
+        TextView title = tv("Meetings", 32, Deco.display(this), Deco.GOLD);
+        title.setGravity(Gravity.CENTER);
+        shadow(title);
+        title.setOnLongClickListener(v -> { meetingTimes(); return true; });
+        col.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        LocalDateTimeHolder first = nextMeeting();
+        String otherKind = first.kind.equals(Meetings.MIDWEEK) ? Meetings.WEEKEND : Meetings.MIDWEEK;
+        LocalDateTimeHolder second = new LocalDateTimeHolder(otherKind,
+                otherKind.equals(Meetings.MIDWEEK) ? "Midweek meeting" : "Watchtower study", Meetings.next(this, otherKind));
+        col.addView(meetingCard(first, true, col), lp(0));
+        col.addView(meetingCard(second, false, col), lp(14));
+        TextView hint = tv("Material from wol.jw.org \u00b7 press and hold \u201cMeetings\u201d to change the times", 12,
+                Deco.text(this), Color.argb(170, 243, 221, 164));
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, dp(14), 0, 0);
+        shadow(hint);
+        col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private LinearLayout.LayoutParams lp(int top) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.setMargins(0, dp(top == 0 ? 14 : top), 0, 0);
+        return l;
+    }
+
+    private View meetingCard(LocalDateTimeHolder m, boolean big, LinearLayout col) {
+        boolean midweek = m.kind.equals(Meetings.MIDWEEK);
+        boolean done = Meetings.prepared(this, m.kind, m.at);
+        long hoursLeft = java.time.Duration.between(java.time.LocalDateTime.now(), m.at).toHours();
+        int alert = done ? Color.rgb(140, 200, 150) : hoursLeft < 24 ? Color.rgb(240, 170, 80) : Deco.GOLD_LIGHT;
+
+        LinearLayout c = card();
+        if (!done && hoursLeft < 24) c.setBackground(Ui.box(this, Color.argb(200, 30, 18, 10), Color.rgb(240, 170, 80), 18));
+        c.addView(tv(midweek ? "OUR CHRISTIAN LIFE AND MINISTRY" : "WATCHTOWER STUDY", 13, Deco.text(this), Deco.GOLD_LIGHT));
+        String when = m.at.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM, h:mma", java.util.Locale.UK))
+                .replace("AM", "am").replace("PM", "pm");
+        c.addView(tv(when, big ? 17 : 15, Deco.text(this), CREAM));
+        TextView count = tv(Meetings.countdown(m.at), big ? 40 : 26, Deco.slender(this), CREAM);
+        count.setPadding(0, dp(4), 0, dp(2));
+        c.addView(count);
+        String flag = done ? "Prepared \u2713"
+                : (hoursLeft < 24 ? "Study it today \u2014 " : "Study it by ") + m.at.format(java.time.format.DateTimeFormatter.ofPattern("EEEE h:mma", java.util.Locale.UK)).replace("AM", "am").replace("PM", "pm");
+        c.addView(tv(flag, 16, Deco.text(this), alert));
+
+        Meetings.Week w = Meetings.cached(this, m.at.toLocalDate());
+        if (w == null || Meetings.stale(this, m.at.toLocalDate())) loadWeek(m.at.toLocalDate(), col);
+        View rule = new View(this);
+        rule.setBackgroundColor(Color.argb(90, 212, 175, 95));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(1));
+        rl.setMargins(0, dp(12), 0, dp(10));
+        c.addView(rule, rl);
+        String link = "";
+        if (w == null) {
+            c.addView(tv("Fetching this week's material\u2026", 15, Deco.text(this), Deco.GOLD_LIGHT));
+        } else if (midweek) {
+            link = w.workbookUrl;
+            int shown = 0;
+            for (String[] row : w.outline) {
+                boolean h1 = row[0].equals("1"), h2 = row[0].equals("2");
+                if (!big && !h1 && !h2) continue;         // smaller card: week, reading and sections only
+                if (shown++ > 18) break;
+                TextView t = tv(row[1], h1 ? 18 : h2 ? 15 : 15, Deco.text(this), h1 || h2 ? Deco.GOLD : CREAM);
+                t.setPadding(h1 || h2 ? 0 : dp(10), dp(h2 ? 8 : 2), 0, 0);
+                c.addView(t);
+            }
+            if (w.outline.isEmpty()) c.addView(tv(w.workbookTitle.isEmpty() ? "Couldn't read this week's workbook." : w.workbookTitle, 15, Deco.text(this), CREAM));
+        } else {
+            link = w.articleUrl;
+            c.addView(tv(w.articleTitle.isEmpty() ? "Couldn't read this week's article." : w.articleTitle, big ? 24 : 19, Deco.display(this), CREAM));
+        }
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(14), 0, 0);
+        final String url = link;
+        row.addView(chip("Read it", v -> { if (!url.isEmpty()) openLink(url); }), new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(chip("JW Library", v -> {
+            if (!HomeStore.launch(this, "org.jw.jwlibrary.mobile")) Toast.makeText(this, "JW Library isn't installed.", Toast.LENGTH_SHORT).show();
+        }), new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(chip(done ? "Undo" : "Prepared", v -> { Meetings.setPrepared(this, m.kind, m.at, !done); fillMeetings(col); }),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        c.addView(row);
+        return c;
+    }
+
+    private TextView chip(String text, View.OnClickListener l) {
+        TextView t = tv(text, 15, Deco.text(this), CREAM);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(6), dp(12), dp(6), dp(12));
+        t.setBackground(Ui.box(this, Color.argb(60, 212, 175, 95), Color.argb(160, 212, 175, 95), 14));
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    private void loadWeek(java.time.LocalDate d, LinearLayout col) {
+        String k = d.toString();
+        if (!fetching.add(k)) return;
+        new Thread(() -> {
+            try { Meetings.fetch(this, d); } catch (Exception ignored) {}
+            runOnUiThread(() -> { fetching.remove(k); if (Meetings.cached(this, d) != null) fillMeetings(col); });
+        }).start();
+    }
+
+    private void meetingTimes() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        TextView how = new TextView(this);
+        how.setText("Day and time, like \u201cThu 19:25\u201d or \u201cSunday 10:00am\u201d.");
+        box.addView(how);
+        EditText mid = new EditText(this);
+        mid.setText(Meetings.timeText(this, Meetings.MIDWEEK));
+        mid.setHint("Midweek meeting");
+        box.addView(mid);
+        EditText wk = new EditText(this);
+        wk.setText(Meetings.timeText(this, Meetings.WEEKEND));
+        wk.setHint("Weekend meeting");
+        box.addView(wk);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Meeting times")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    boolean ok = Meetings.setTimeText(this, Meetings.MIDWEEK, mid.getText().toString())
+                            & Meetings.setTimeText(this, Meetings.WEEKEND, wk.getText().toString());
+                    if (!ok) Toast.makeText(this, "One of those times couldn't be read. Try \u201cThu 19:25\u201d.", Toast.LENGTH_LONG).show();
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // ------------------------------------------------------------------ "I want to…" and the intention thread

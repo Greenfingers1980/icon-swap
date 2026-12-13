@@ -56,6 +56,25 @@ Find a file) to see just the apps that do it. Or type: "pay the bill", "music", 
 without finishing, a gold line at the top says what you were going to do: tap it to go straight back,
 or **Done** to clear it. It fades by itself after 45 minutes.
 
+### Study and Meetings screens (5.2)
+
+With the ADHD home on, swipe once for **Study** and twice for **Meetings**; your app pages follow after.
+
+**Study** has a button for each subject: Personal Bible study, Ministry drill, Meeting preparation, BHI,
+RHS Level 2, Maths, English, Conversation role-play and Business lesson. Each button starts that subject's
+own Claude lesson task when you choose, and opens it in Claude. The lesson opens with "Where you are":
+how far behind or ahead you are and a kind plan to catch up. The button shows when you last did it and your pace.
+
+Setting a button up (once per Claude task): press **Set up** → **Open Claude tasks** → open the task →
+Add another trigger → API → Generate token, then paste the URL and token into the app. Remove the task's
+Schedule trigger on the same screen so it stops arriving by itself. Maths and English share one task.
+
+**Meetings** shows the next midweek meeting (Our Christian Life and Ministry) and Watchtower study, each with
+its date, a live countdown and "Study it by …", turning amber in the last 24 hours. The midweek card lists the
+week's Bible reading and parts; the Watchtower card shows the study article. **Read it** opens it on
+wol.jw.org, **JW Library** opens the app, and **Prepared** ticks it off. Press and hold "Meetings" to set your
+meeting times (starting at Thu 19:25 and Sun 10:00).
+
 ### Quiet Quality icons
 
 The app carries the Quiet Quality icon pack (81 icons) and puts it on every matching app
