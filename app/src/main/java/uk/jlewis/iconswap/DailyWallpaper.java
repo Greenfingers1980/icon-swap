@@ -87,7 +87,10 @@ final class DailyWallpaper {
         busy = true;
         new Thread(() -> {
             try (InputStream in = app.getAssets().open(dir(app) + "/" + name)) {
-                Bitmap b = BitmapFactory.decodeStream(in);
+                // Decode only as big as the screen needs (a 2560-wide picture on a 1280-wide tablet: half size).
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inSampleSize = sample(app, name);
+                Bitmap b = BitmapFactory.decodeStream(in, null, o);
                 if (b != null) {
                     WallpaperManager.getInstance(app).setBitmap(b, null, true, WallpaperManager.FLAG_SYSTEM);
                     hp(app).edit().putLong("wall_day", day).putString("wall_set", setId(app)).apply();
@@ -99,6 +102,19 @@ final class DailyWallpaper {
                 busy = false;
             }
         }).start();
+    }
+
+    private static int sample(Context c, String name) {
+        try (InputStream in = c.getAssets().open(dir(c) + "/" + name)) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeStream(in, null, o);
+            android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+            int need = Math.max(dm.widthPixels, dm.heightPixels);
+            int have = Math.max(o.outWidth, o.outHeight), s = 1;
+            while (have / (s * 2) >= need) s *= 2;
+            return s;
+        } catch (Exception e) { return 1; }
     }
 
     /** Milliseconds until just after midnight, so a home screen left open changes on time. */

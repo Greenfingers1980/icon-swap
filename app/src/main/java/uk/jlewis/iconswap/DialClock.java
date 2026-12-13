@@ -26,7 +26,8 @@ public class DialClock extends View {
     private final Path path = new Path();
     private boolean ticking;
     /** 8 beats a second, like a 28,800 vph automatic: the seconds hand sweeps. */
-    private static final long BEAT_MS = 125;
+    /** 8 beats a second (a sweep) on a capable device; once a second on a low-memory tablet, to keep it responsive. */
+    private final long BEAT_MS;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -35,7 +36,11 @@ public class DialClock extends View {
         }
     };
 
-    public DialClock(Context c) { super(c); setLayerType(LAYER_TYPE_HARDWARE, null); }
+    public DialClock(Context c) {
+        super(c);
+        setLayerType(LAYER_TYPE_HARDWARE, null);
+        BEAT_MS = Lite.on(c) ? 1000 : 125;
+    }
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); start(); }
     @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); stop(); }
