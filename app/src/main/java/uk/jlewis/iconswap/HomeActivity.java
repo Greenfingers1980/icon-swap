@@ -572,11 +572,8 @@ public class HomeActivity extends Activity {
         box.setPadding(dp(22), dp(8), dp(22), 0);
         TextView how = new TextView(this);
         how.setTextSize(15f);
-        how.setText(s.routine.equals("bible")
-                ? "There isn't a Personal Bible study task in Claude yet. Ask Claude to set one up, then come back here.\n\n"
-                  + "When it exists, add an API trigger to it as below.\n\n"
-                  + "1. Tap Open Claude tasks.\n2. Open the task \u2192 Add another trigger \u2192 API \u2192 Generate token.\n3. Paste the URL and the token below."
-                : "This button starts your Claude task \u201c" + s.task + "\u201d.\n\n"
+        how.setText(""
+                + "This button starts your Claude task \u201c" + s.task + "\u201d.\n\n"
                   + "1. Tap Open Claude tasks.\n"
                   + "2. Open that task \u2192 Add another trigger \u2192 API \u2192 Generate token.\n"
                   + "3. Copy the URL and the token and paste them below (the token is only shown once).\n"

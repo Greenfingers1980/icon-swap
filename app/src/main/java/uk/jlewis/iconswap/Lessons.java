@@ -30,7 +30,7 @@ final class Lessons {
 
     /** routine = which Claude task (and so which link and token) the button starts. */
     static final Subject[] SUBJECTS = {
-            new Subject("bible", "Personal Bible study", "Personal Bible study (not set up yet)", "bible", 7, null),
+            new Subject("bible", "Personal Bible study", "Personal Bible study", "bible", 7, null),
             new Subject("ministry", "Ministry drill", "Evening ministry conversation drill", "ministry", 7, null),
             new Subject("bhi", "BHI", "BHI morning study", "bhi", 7, null),
             new Subject("rhs", "RHS Level 2", "RHS Level 2 daily lesson", "rhs", 7, null),
