@@ -99,7 +99,7 @@ final class StudySync {
         ContentValues v = new ContentValues();
         v.put(CalendarContract.Events.CALENDAR_ID, cal);
         v.put(CalendarContract.Events.TITLE, "Study: " + name);
-        v.put(CalendarContract.Events.DESCRIPTION, "Started from J Lewis Home. " + TAG + "lesson:" + subjectId + "]");
+        v.put(CalendarContract.Events.DESCRIPTION, "Started from Lewis George. " + TAG + "lesson:" + subjectId + "]");
         v.put(CalendarContract.Events.DTSTART, now);
         v.put(CalendarContract.Events.DTEND, now + 30 * 60 * 1000L);
         v.put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().getID());
@@ -130,7 +130,7 @@ final class StudySync {
             ContentValues v = new ContentValues();
             v.put(CalendarContract.Events.CALENDAR_ID, cal);
             v.put(CalendarContract.Events.TITLE, "Prepared: " + label);
-            v.put(CalendarContract.Events.DESCRIPTION, "Ticked in J Lewis Home. " + tag);
+            v.put(CalendarContract.Events.DESCRIPTION, "Ticked in Lewis George. " + tag);
             v.put(CalendarContract.Events.DTSTART, start);
             v.put(CalendarContract.Events.DTEND, start + 24 * 3600 * 1000L);
             v.put(CalendarContract.Events.ALL_DAY, 1);

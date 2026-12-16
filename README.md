@@ -199,3 +199,7 @@ J Lewis Home now accepts shortcuts from other apps. In Chrome, open a site, tap 
 **Install and create shortcut** (or **Add to Home screen**), and it lands on your home screen.
 Drag it, put it in a folder or the bottom row, and use **Change icon** to give it one of your own.
 Drop it on the remove bar to take it off; Chrome is told it's gone.
+
+## Lewis George (6.1)
+
+The app is now called **Lewis George**. The icon is a watercolour black Cockapoo on grass, and the full logo with the linked calligraphy sits at the top of the main screen and the home settings menu.

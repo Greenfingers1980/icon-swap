@@ -46,15 +46,23 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, 0);
 
-        TextView title = new TextView(this);
-        title.setText("Icon Swap");
-        title.setTextSize(30);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Ui.INK);
-        root.addView(title);
+        // Lewis George: the watercolour Cockapoo logo, on its own paper card
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo_lewis_george);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setContentDescription("Lewis George");
+        logo.setBackground(Ui.box(this, 0xFFFDFDFC, 0x33D4AF5F, 18));
+        logo.setClipToOutline(true);
+        int lp = Ui.dp(this, 10);
+        logo.setPadding(lp, lp, lp, lp);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 190));
+        llp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(logo, llp);
 
         TextView sub = new TextView(this);
         sub.setText("Pick an app, then give it your own icon.");
+        sub.setGravity(Gravity.CENTER_HORIZONTAL);
         sub.setTextSize(16);
         sub.setTextColor(Ui.MUTE);
         sub.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 12));

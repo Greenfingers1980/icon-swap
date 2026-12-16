@@ -36,7 +36,7 @@ public class PinShortcutActivity extends Activity {
                     HomeStore.rememberShortcut(this, item, name == null ? null : name.toString(), icon, info.getPackage());
                     HomeStore.add(this, "home", item);
                     if (request.accept()) {
-                        Toast.makeText(this, "Added to J Lewis Home", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Added to Lewis George", Toast.LENGTH_SHORT).show();
                     } else {
                         HomeStore.remove(this, "home", item);
                     }

@@ -63,7 +63,7 @@
 
         <activity
             android:name=".HomeActivity"
-            android:label="J Lewis Home"
+            android:label="Lewis George"
             android:exported="true"
             android:launchMode="singleTask"
             android:clearTaskOnLaunch="true"
@@ -191,7 +191,7 @@
         <!-- Calm notifications: holds non-urgent notifications for a digest -->
         <service
             android:name=".Calm$Listener"
-            android:label="J Lewis Home: calm notifications"
+            android:label="Lewis George: calm notifications"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -240,7 +240,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver
             android:name=".IconWidget"
-            android:label="Icon Swap icon"
+            android:label="Lewis George icon"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

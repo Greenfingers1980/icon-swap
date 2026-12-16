@@ -175,11 +175,11 @@ public class EditorActivity extends Activity {
         col.addView(savePic, spLp);
 
         TextView note = new TextView(this);
-        note.setText("Add to home screen places your picture full size with no badge. Long-press it to stretch it bigger, or long-press the old icon and choose Remove so only yours shows. (Widgets can't go in the bottom dock row.)\n\nShortcuts can go in the dock, but some phones put a small Icon Swap badge on them.\n\nFor the dock with no badge: save the picture, then in a launcher like Lawnchair long-press the app → Edit → tap the icon → choose the picture from your gallery.");
+        note.setText("Add to home screen places your picture full size with no badge. Long-press it to stretch it bigger, or long-press the old icon and choose Remove so only yours shows. (Widgets can't go in the bottom dock row.)\n\nShortcuts can go in the dock, but some phones put a small Lewis George badge on them.\n\nFor the dock with no badge: save the picture, then in a launcher like Lawnchair long-press the app → Edit → tap the icon → choose the picture from your gallery.");
         note.setTextSize(14);
         note.setTextColor(Ui.MUTE);
         note.setPadding(0, Ui.dp(this, 12), 0, 0);
-        if (forLauncher) note.setText("Your icon shows full size in J Lewis Home, on the home screen, in the bottom row and in All apps.");
+        if (forLauncher) note.setText("Your icon shows full size in Lewis George, on the home screen, in the bottom row and in All apps.");
         col.addView(note);
 
         setContentView(scroll);
@@ -350,7 +350,7 @@ public class EditorActivity extends Activity {
         if (ok) {
             Toast.makeText(this, "Confirm on the next screen to place it.", Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(this, "Your home screen won't let apps add it directly. Long-press an empty space → Widgets → Icon Swap, and drag it on — your icon will appear.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Your home screen won't let apps add it directly. Long-press an empty space → Widgets → Lewis George, and drag it on — your icon will appear.", Toast.LENGTH_LONG).show();
         }
     }
 

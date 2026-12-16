@@ -83,7 +83,7 @@ public class DigestActivity extends Activity {
         if (!access) {
             col.addView(tv("Calm notifications hold back the noise (shops, news, apps nagging) and give it to you here at set times. "
                     + "Calls, messages, alarms, calendar, banks and security codes, Claude lessons and Home Watch alerts always come straight through.\n\n"
-                    + "To do this, J Lewis Home needs notification access. On the next screen, find J Lewis Home and switch it on.",
+                    + "To do this, Lewis George needs notification access. On the next screen, find Lewis George and switch it on.",
                     15, Deco.text(this), SOFT), gap(10));
             col.addView(button("Turn on notification access", true, v -> {
                 try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }

@@ -97,7 +97,7 @@ public class IconWidget extends AppWidgetProvider {
         String pkg = p.getString("w" + id + "_pkg", null);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_icon);
         if (pkg == null) {
-            v.setTextViewText(R.id.label, "Set up in Icon Swap");
+            v.setTextViewText(R.id.label, "Set up in Lewis George");
             v.setViewVisibility(R.id.label, View.VISIBLE);
             m.updateAppWidget(id, v);
             return;

@@ -728,7 +728,7 @@ public class HomeActivity extends Activity {
         if (!StudySync.allowed(this)) {
             new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                     .setTitle("Keep study in step")
-                    .setMessage("To share your lesson pace and meeting ticks between your phone and tablet, J Lewis Home "
+                    .setMessage("To share your lesson pace and meeting ticks between your phone and tablet, Lewis George "
                             + "adds small entries to your Google Calendar (\u201cStudy: BHI\u201d, \u201cPrepared: \u2026\u201d). "
                             + "Both devices read them back.\n\nAllow calendar access on the next screen.")
                     .setPositiveButton("Continue", (d, w) -> requestPermissions(new String[]{
@@ -2037,7 +2037,7 @@ public class HomeActivity extends Activity {
                 "Focus mode",
                 "Privacy check"};
         new AlertDialog.Builder(this)
-                .setTitle("J Lewis Home")
+                .setCustomTitle(logoTitle())
                 .setItems(items, (d, which) -> {
                     switch (which) {
                         case 0:
@@ -2143,5 +2143,18 @@ public class HomeActivity extends Activity {
     private static void shadow(TextView t) {
         t.setTextColor(Color.WHITE);
         t.setShadowLayer(6f, 0f, 1.5f, Color.argb(170, 0, 0, 0));
+    }
+    /** The Lewis George logo as the header of the home settings list. */
+    private View logoTitle() {
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setImageResource(R.drawable.logo_lewis_george);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iv.setBackgroundColor(0xFFFDFDFC);
+        int p = Ui.dp(this, 8);
+        iv.setPadding(p, p, p, p);
+        iv.setContentDescription("Lewis George");
+        iv.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, Ui.dp(this, 150)));
+        return iv;
     }
 }
