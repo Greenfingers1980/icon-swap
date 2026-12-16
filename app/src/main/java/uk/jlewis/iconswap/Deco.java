@@ -224,6 +224,41 @@ final class Deco {
         return out;
     }
 
+    /** The Spare Minutes icon: a gold open book. */
+    static Bitmap readingIcon(Context c, int s) {
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        drawMedallion(cv, s);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(goldShader(s * 0.25f, s * 0.30f, s * 0.75f, s * 0.70f));
+        float cx = s / 2f, top = s * 0.36f, bot = s * 0.66f, w = s * 0.22f;
+        Path left = new Path();
+        left.moveTo(cx, top + s * 0.03f);
+        left.cubicTo(cx - w * 0.45f, top - s * 0.02f, cx - w * 0.85f, top - s * 0.01f, cx - w, top + s * 0.01f);
+        left.lineTo(cx - w, bot - s * 0.02f);
+        left.cubicTo(cx - w * 0.85f, bot - s * 0.04f, cx - w * 0.45f, bot - s * 0.05f, cx, bot);
+        left.close();
+        Path right = new Path();
+        right.moveTo(cx, top + s * 0.03f);
+        right.cubicTo(cx + w * 0.45f, top - s * 0.02f, cx + w * 0.85f, top - s * 0.01f, cx + w, top + s * 0.01f);
+        right.lineTo(cx + w, bot - s * 0.02f);
+        right.cubicTo(cx + w * 0.85f, bot - s * 0.04f, cx + w * 0.45f, bot - s * 0.05f, cx, bot);
+        right.close();
+        cv.drawPath(left, g);
+        cv.drawPath(right, g);
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setColor(Color.parseColor("#141117"));
+        line.setStrokeWidth(Math.max(1.5f, s * 0.010f));
+        line.setStyle(Paint.Style.STROKE);
+        cv.drawLine(cx, top + s * 0.03f, cx, bot, line);                 // spine
+        for (int i = 0; i < 4; i++) {                                     // lines of text
+            float y = top + s * (0.07f + i * 0.05f);
+            cv.drawLine(cx - w * 0.78f, y, cx - w * 0.18f, y + s * 0.006f, line);
+            cv.drawLine(cx + w * 0.18f, y + s * 0.006f, cx + w * 0.78f, y, line);
+        }
+        return out;
+    }
+
     /** The Notebook icon: a gold fountain-pen nib. */
     static Bitmap notebookIcon(Context c, int s) {
         Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);

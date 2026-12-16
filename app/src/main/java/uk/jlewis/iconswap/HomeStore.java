@@ -34,6 +34,7 @@ final class HomeStore {
     static final String TIMERS = "@timers";
     static final String NOTEBOOK = "@notebook";
     static final String FINDER = "@finder";
+    static final String READING = "@reading";
 
     static boolean special(String pkg) { return pkg.startsWith("@"); }
 
@@ -261,6 +262,7 @@ final class HomeStore {
         if (TIMERS.equals(pkg)) return "App Timers";
         if (NOTEBOOK.equals(pkg)) return "Notebook";
         if (FINDER.equals(pkg)) return "Quality Finder";
+        if (READING.equals(pkg)) return "Spare Minutes";
         try {
             PackageManager pm = c.getPackageManager();
             return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
@@ -297,6 +299,7 @@ final class HomeStore {
         if (TIMERS.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.timersIcon(c, 288));
         if (NOTEBOOK.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.notebookIcon(c, 288));
         if (FINDER.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.finderIcon(c, 288));
+        if (READING.equals(pkg)) return new BitmapDrawable(c.getResources(), Deco.readingIcon(c, 288));
         try { return c.getPackageManager().getApplicationIcon(pkg); }
         catch (Exception e) { return c.getPackageManager().getDefaultActivityIcon(); }
     }
@@ -359,6 +362,10 @@ final class HomeStore {
         }
         if (FINDER.equals(pkg)) {
             c.startActivity(new Intent(c, FinderActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        }
+        if (READING.equals(pkg)) {
+            c.startActivity(new Intent(c, SpareMinutesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         }
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);

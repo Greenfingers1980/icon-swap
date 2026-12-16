@@ -86,6 +86,20 @@ Prepared adds an all-day "Prepared: …" entry. The first time, the app asks for
 Google account to use — pick the same account on both devices. Change it later: press and hold an empty
 space → **Study sync (phone and tablet)**.
 
+### Spare Minutes (5.8)
+
+A reading app built in: open **Spare Minutes** from All apps (gold open-book icon) or *I want to… → Read*.
+Pick how many minutes you've got (5, 10, 20, 40 or any) and Gardens, Watches or Both; **Give me one to read**
+suggests a long read that fits. Tabs: **Learn** (27 serious articles on garden design, horticulture and horology),
+**Industry news** (latest from Pro Landscaper, Gardeners' World, Monochrome, Worn & Wound, Fratello and WatchPro,
+with pictures) and **Read** (what you've finished).
+
+Articles open **inside the app**, never in Chrome: the page is fetched in the background and Mozilla's
+Readability (the engine behind Firefox Reader View, Apache 2.0, in `assets/reader/`) lifts out the text and
+pictures into a calm dark-and-gold reader, with a reading-progress line, A−/A+ text size and a **Finished ✓
+Mark as read** button at the end. **Original** shows the publisher's page itself, still in the app — useful for
+interactive articles such as Bartosz Ciechanowski's *Mechanical Watch*.
+
 ### Quiet Quality icons
 
 The app carries the Quiet Quality icon pack (81 icons) and puts it on every matching app

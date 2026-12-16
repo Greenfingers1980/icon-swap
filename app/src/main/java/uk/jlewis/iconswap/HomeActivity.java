@@ -1836,6 +1836,7 @@ public class HomeActivity extends Activity {
             pk.add(HomeStore.TIMERS);
             pk.add(HomeStore.NOTEBOOK);
             pk.add(HomeStore.FINDER);
+            pk.add(HomeStore.READING);
             // Quiet Quality icons: first time, and for any app installed since.
             final int qq = QuietIcons.autoApply(this, QuietIcons.everything(this, pk));
             runOnUiThread(() -> {

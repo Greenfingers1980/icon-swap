@@ -175,6 +175,21 @@
             android:taskAffinity="uk.jlewis.iconswap.clean" />
 
         <activity
+            android:name=".SpareMinutesActivity"
+            android:label="Spare Minutes"
+            android:exported="false"
+            android:theme="@style/ReaderTheme"
+            android:taskAffinity="uk.jlewis.iconswap.reading" />
+
+        <activity
+            android:name=".ReaderActivity"
+            android:label="Spare Minutes"
+            android:exported="false"
+            android:theme="@style/ReaderTheme"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:taskAffinity="uk.jlewis.iconswap.reading" />
+
+        <activity
             android:name=".BhiActivity"
             android:label="BHI study"
             android:exported="false"
