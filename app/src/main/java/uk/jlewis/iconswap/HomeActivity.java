@@ -149,6 +149,7 @@ public class HomeActivity extends Activity {
         GuardService.sync(this);
         DailyWallpaper.check(this);
         syncInBackground();
+        if (Calm.access(this)) Calm.schedule(this);
         handler.removeCallbacks(midnight);
         handler.postDelayed(midnight, DailyWallpaper.msToMidnight());
     }
@@ -461,10 +462,116 @@ public class HomeActivity extends Activity {
         handle.setLayoutParams(handleLp);
     }
 
+    /** During focus: only the study apps, and when it ends. */
+    private View buildFocusPanel() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(18), dp(10), dp(18), dp(10));
+        TextView k = new TextView(this);
+        k.setText("FOCUS");
+        k.setTextSize(14);
+        k.setLetterSpacing(0.3f);
+        k.setTypeface(Deco.slender(this));
+        k.setTextColor(Deco.GOLD);
+        k.setGravity(Gravity.CENTER);
+        shadow(k);
+        box.addView(k);
+        TextView t = new TextView(this);
+        t.setText(Focus.label(this));
+        t.setTextSize(30);
+        t.setTypeface(Deco.display(this));
+        t.setTextColor(Color.rgb(255, 246, 225));
+        t.setGravity(Gravity.CENTER);
+        shadow(t);
+        box.addView(t);
+        long until = System.currentTimeMillis() + Focus.minutesLeft(this) * 60_000L;
+        TextView u = new TextView(this);
+        u.setText("until " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(new java.util.Date(until))
+                + "  \u00b7  calls and messages still come through");
+        u.setTextSize(14);
+        u.setTypeface(Deco.text(this));
+        u.setTextColor(Deco.GOLD_LIGHT);
+        u.setGravity(Gravity.CENTER);
+        u.setPadding(0, dp(4), 0, dp(18));
+        shadow(u);
+        box.addView(u);
+        String[] study = {"com.anthropic.claude", "org.jw.jwlibrary.mobile", "com.google.android.apps.docs.editors.docs",
+                "com.google.android.calendar", "com.google.android.keep", HomeStore.READING, "org.readera", HomeStore.NOTEBOOK};
+        LinearLayout row = null;
+        int n = 0;
+        for (String pkg : study) {
+            if (!HomeStore.installed(this, pkg)) continue;
+            if (n % 4 == 0) {
+                row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER);
+                row.setWeightSum(4);
+                box.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setGravity(Gravity.CENTER_HORIZONTAL);
+            c.setPadding(0, dp(8), 0, dp(8));
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(HomeStore.icon(this, pkg));
+            c.addView(iv, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            TextView l = new TextView(this);
+            l.setText(HomeStore.label(this, pkg));
+            l.setTextSize(13);
+            l.setTypeface(Deco.text(this));
+            l.setSingleLine(true);
+            l.setGravity(Gravity.CENTER);
+            l.setPadding(dp(2), dp(4), dp(2), 0);
+            shadow(l);
+            c.addView(l, new LinearLayout.LayoutParams(-1, -2));
+            final String p = pkg;
+            c.setOnClickListener(v -> launchNow(p));
+            row.addView(c, new LinearLayout.LayoutParams(0, -2, 1f));
+            n++;
+        }
+        TextView end = new TextView(this);
+        end.setText("End focus");
+        end.setTextSize(16);
+        end.setTypeface(Deco.text(this));
+        end.setTextColor(Color.rgb(255, 246, 225));
+        end.setGravity(Gravity.CENTER);
+        end.setPadding(dp(22), dp(12), dp(22), dp(12));
+        end.setBackground(Ui.box(this, Color.argb(150, 16, 13, 20), Deco.GOLD, 22));
+        end.setOnClickListener(v -> { Focus.end(this); refresh(); });
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-2, -2);
+        el.setMargins(0, dp(22), 0, 0);
+        box.addView(end, el);
+        return box;
+    }
+
+    private void focusMenu() {
+        boolean active = Focus.active(this), auto = Focus.auto(this);
+        java.util.List<String> items = new java.util.ArrayList<>();
+        items.add("Focus for 25 minutes");
+        items.add("Focus for 45 minutes");
+        items.add("Focus for 60 minutes");
+        if (active) items.add("End focus now");
+        items.add(auto ? "Start focus with each lesson: on (turn off)" : "Start focus with each lesson: off (turn on)");
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Focus mode")
+                .setItems(items.toArray(new String[0]), (d, w) -> {
+                    String it = items.get(w);
+                    if (it.startsWith("Focus for")) {
+                        int m = Integer.parseInt(it.replaceAll("\\D", ""));
+                        Focus.setLength(this, m);
+                        Focus.start(this, "study", m);
+                    } else if (it.startsWith("End")) Focus.end(this);
+                    else Focus.setAuto(this, !auto);
+                    refresh();
+                })
+                .show();
+    }
+
     // ------------------------------------------------------------------ anchors (ADHD home)
 
     /** Six anchors in two rows of three, widely spaced. Each slot keeps its own colour and shape. */
     private View buildAnchors() {
+        if (Focus.active(this)) return buildFocusPanel();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
@@ -585,6 +692,7 @@ public class HomeActivity extends Activity {
     /** Opens Claude with the request typed in; he taps send and Claude starts the lesson task. */
     private void startLesson(Lessons.Subject s) {
         setUpSync(false);
+        if (Focus.auto(this)) Focus.start(this, s.name, Focus.length(this));
         String msg = Lessons.message(this, s);
         Lessons.markStarted(this, s);
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -1101,6 +1209,19 @@ public class HomeActivity extends Activity {
     }
 
     private void open(String pkg) {
+        if (Focus.active(this) && !Focus.allowed(pkg)) {
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("You're focusing on " + Focus.label(this))
+                    .setMessage(Focus.minutesLeft(this) + " minutes to go. Open " + HomeStore.label(this, pkg) + " anyway?")
+                    .setPositiveButton("Stay focused", null)
+                    .setNegativeButton("Open anyway", (d, w) -> launchNow(pkg))
+                    .show();
+            return;
+        }
+        launchNow(pkg);
+    }
+
+    private void launchNow(String pkg) {
         if (!HomeStore.launch(this, pkg)) Toast.makeText(this, "That app can't be opened.", Toast.LENGTH_SHORT).show();
     }
 
@@ -1911,7 +2032,10 @@ public class HomeActivity extends Activity {
                 usual ? "Swipe: finger right for the next page" : "Swipe: finger left for the next page (the usual way)",
                 "How to add a home page",
                 "App Timers (daily limits for shopping apps)",
-                StudySync.ready(this) ? "Study sync (phone and tablet): " + StudySync.account(this) : "Study sync (phone and tablet): set up"};
+                StudySync.ready(this) ? "Study sync (phone and tablet): " + StudySync.account(this) : "Study sync (phone and tablet): set up",
+                "Calm notifications (digest)",
+                "Focus mode",
+                "Privacy check"};
         new AlertDialog.Builder(this)
                 .setTitle("J Lewis Home")
                 .setItems(items, (d, which) -> {
@@ -1955,6 +2079,9 @@ public class HomeActivity extends Activity {
                             break;
                         case 15: HomeStore.launch(this, HomeStore.TIMERS); break;
                         case 16: setUpSync(true); break;
+                        case 17: startActivity(new Intent(this, DigestActivity.class)); break;
+                        case 18: focusMenu(); break;
+                        case 19: startActivity(new Intent(this, PrivacyActivity.class)); break;
                     }
                 })
                 .show();

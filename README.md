@@ -86,6 +86,22 @@ Prepared adds an all-day "Prepared: …" entry. The first time, the app asks for
 Google account to use — pick the same account on both devices. Change it later: press and hold an empty
 space → **Study sync (phone and tablet)**.
 
+### Calm notifications, Focus mode and Privacy check (6.0)
+
+**Calm notifications:** with notification access switched on, non-urgent notifications (shops, news, apps nagging)
+are taken out of the notification shade and kept for a digest at set times (12:30, 18:00 and 20:30 to start).
+Calls, messages, alarms, calendar, banks and security codes, Claude lessons and Home Watch (ntfy) alerts always
+come straight through. Open it from the digest notification or Home settings → **Calm notifications (digest)**;
+any app can be set to "Always let this app through".
+
+**Focus mode:** starting a lesson starts 45 minutes of focus. The anchors page shows only study apps (Claude,
+JW Library, Docs, Calendar, Keep, Spare Minutes…) and when focus ends; opening anything else asks
+"Open anyway?" rather than blocking. Home settings → **Focus mode** for 25/45/60 minutes or to turn auto-start off.
+
+**Privacy check:** Home settings → **Privacy check** lists which apps can see your location, microphone, camera,
+contacts, texts, call history and calendar, with each app one tap from its permission settings, plus links to
+Google's Data & privacy, ad settings, advertising ID and the default-browser setting.
+
 ### Spare Minutes (5.8)
 
 A reading app built in: open **Spare Minutes** from All apps (gold open-book icon) or *I want to… → Read*.

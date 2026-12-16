@@ -175,6 +175,37 @@
             android:taskAffinity="uk.jlewis.iconswap.clean" />
 
         <activity
+            android:name=".DigestActivity"
+            android:label="Digest"
+            android:exported="false"
+            android:theme="@style/ReaderTheme"
+            android:taskAffinity="uk.jlewis.iconswap.digest" />
+
+        <activity
+            android:name=".PrivacyActivity"
+            android:label="Privacy check"
+            android:exported="false"
+            android:theme="@style/ReaderTheme"
+            android:taskAffinity="uk.jlewis.iconswap.privacy" />
+
+        <!-- Calm notifications: holds non-urgent notifications for a digest -->
+        <service
+            android:name=".Calm$Listener"
+            android:label="J Lewis Home: calm notifications"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".Calm$Alarm" android:exported="false" />
+        <receiver android:name=".Calm$Boot" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <activity
             android:name=".SpareMinutesActivity"
             android:label="Spare Minutes"
             android:exported="false"
