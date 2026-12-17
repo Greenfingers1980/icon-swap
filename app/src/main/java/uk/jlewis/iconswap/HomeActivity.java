@@ -2055,7 +2055,8 @@ public class HomeActivity extends Activity {
                 "Calm notifications (digest)",
                 "Focus mode",
                 "Privacy check",
-                refinedAnchors() ? "Six apps: refined icons (switch to coloured shapes)" : "Six apps: coloured shapes (switch to refined icons)"};
+                refinedAnchors() ? "Six apps: refined icons (switch to coloured shapes)" : "Six apps: coloured shapes (switch to refined icons)",
+                hp.getBoolean("anchors_glass", true) ? "Six apps: see-through glass on (turn off)" : "Six apps: see-through glass off (turn on)"};
         new AlertDialog.Builder(this)
                 .setCustomTitle(logoTitle())
                 .setItems(items, (d, which) -> {
@@ -2103,6 +2104,7 @@ public class HomeActivity extends Activity {
                         case 18: focusMenu(); break;
                         case 19: startActivity(new Intent(this, PrivacyActivity.class)); break;
                         case 20: hp.edit().putBoolean("anchors_refined", !refinedAnchors()).apply(); refresh(); break;
+                        case 21: hp.edit().putBoolean("anchors_glass", !hp.getBoolean("anchors_glass", true)).apply(); refresh(); break;
                     }
                 })
                 .show();
@@ -2190,24 +2192,33 @@ public class HomeActivity extends Activity {
         android.graphics.RectF r = new android.graphics.RectF(pad, pad * 0.6f, size - pad, size - pad * 1.4f);
         float rad = r.width() * 0.23f;
 
+        boolean glass = hp().getBoolean("anchors_glass", true);
+        android.graphics.Path clip = new android.graphics.Path();
+        clip.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW);
+
         android.graphics.Paint sh = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         sh.setColor(Color.argb(150, 0, 0, 0));
         sh.setMaskFilter(new android.graphics.BlurMaskFilter(pad * 0.9f, android.graphics.BlurMaskFilter.Blur.NORMAL));
         android.graphics.RectF sr = new android.graphics.RectF(r);
         sr.offset(0, pad * 0.45f);
+        int s0 = cv.save();
+        if (glass) cv.clipOutPath(clip);          // shadow only around the edge, so the glass stays clear
         cv.drawRoundRect(sr, rad, rad, sh);
+        cv.restoreToCount(s0);
 
         int save = cv.save();
-        android.graphics.Path clip = new android.graphics.Path();
-        clip.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW);
         cv.clipPath(clip);
         android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(Color.rgb(28, 24, 30));
+        bg.setColor(glass ? Color.argb(46, 20, 16, 22) : Color.rgb(28, 24, 30));
         cv.drawRect(r, bg);
         Drawable d = HomeStore.icon(this, pkg);
         if (d != null) {
-            d.setBounds((int) r.left, (int) r.top, (int) r.right, (int) r.bottom);
-            d.draw(cv);
+            int w = Math.max(1, (int) r.width()), h = Math.max(1, (int) r.height());
+            android.graphics.Bitmap ib = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            d.setBounds(0, 0, w, h);
+            d.draw(new android.graphics.Canvas(ib));
+            if (glass) frost(ib);
+            cv.drawBitmap(ib, r.left, r.top, null);
         }
         // gentle top light, like a polished surface
         android.graphics.Paint gl = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -2224,6 +2235,36 @@ public class HomeActivity extends Activity {
         er.inset(edge.getStrokeWidth() / 2, edge.getStrokeWidth() / 2);
         cv.drawRoundRect(er, rad, rad, edge);
         return out;
+    }
+
+    /**
+     * Frosted glass: the icon's plain background colour becomes see-through (about 40%),
+     * while lettering and emblems, which differ from it, stay fully solid and sharp.
+     */
+    private static void frost(android.graphics.Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        // the background is whatever colour fills the corners (sampled just inside them)
+        int m = Math.max(1, Math.min(w, h) / 8);
+        int[] samples = {px[m * w + m], px[m * w + (w - 1 - m)], px[(h - 1 - m) * w + m], px[(h - 1 - m) * w + (w - 1 - m)],
+                px[(h / 2) * w + m], px[(h / 2) * w + (w - 1 - m)]};
+        int[] rs = new int[6], gs = new int[6], bs = new int[6];
+        for (int i = 0; i < 6; i++) { rs[i] = Color.red(samples[i]); gs[i] = Color.green(samples[i]); bs[i] = Color.blue(samples[i]); }
+        java.util.Arrays.sort(rs); java.util.Arrays.sort(gs); java.util.Arrays.sort(bs);
+        int br = (rs[2] + rs[3]) / 2, bgc = (gs[2] + gs[3]) / 2, bb = (bs[2] + bs[3]) / 2;
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            int a = c >>> 24;
+            if (a == 0) continue;
+            int dr = Color.red(c) - br, dg = Color.green(c) - bgc, db = Color.blue(c) - bb;
+            double dist = Math.sqrt(dr * dr + dg * dg + db * db);
+            double t = Math.max(0, Math.min(1, (dist - 16) / 48.0));   // 0 = background, 1 = detail
+            double keep = 0.40 + 0.60 * t;
+            int na = (int) Math.round(a * keep);
+            px[i] = (na << 24) | (c & 0x00FFFFFF);
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
     }
 
     /** An empty place: a faint gold outline with a small plus. */

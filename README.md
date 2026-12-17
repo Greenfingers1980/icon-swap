@@ -207,3 +207,7 @@ The app is now called **Lewis George**. The icon is a watercolour black Cockapoo
 ## Refined six apps (6.2)
 
 The six anchors now show each app's own icon (your Quiet Quality or chosen picture), larger, rounded, with a soft shadow and a fine gold edge, and quiet spaced lettering underneath. Switch back to the coloured shapes in home settings: "Six apps".
+
+## See-through glass (6.3)
+
+Each of the six icons' plain background colour is now about 40% see-through, so the wood shows through like frosted glass; lettering and emblems stay fully solid. Turn it off in home settings: "Six apps: see-through glass".
