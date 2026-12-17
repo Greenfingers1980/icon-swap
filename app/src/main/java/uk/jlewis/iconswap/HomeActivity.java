@@ -54,7 +54,7 @@ public class HomeActivity extends Activity {
     private static final int EDIT = 11;
     private static final int COLS = 4;
     /** With the ADHD home on: 1 = clock only, 2 = six anchors, 3 = Study, 4 = Meetings, then the app pages. */
-    private static final int EXTRA_PAGES = 3;   // anchors, Study, Meetings
+    private static final int EXTRA_PAGES = 4;   // anchors, Study, Meetings, Plants
 
     private FrameLayout root;
     private Pager pager;
@@ -317,6 +317,7 @@ public class HomeActivity extends Activity {
                     pageViews.add(fs);
                     pageViews.add(buildLessonsPage());    // screen 2: study lessons
                     pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
+                    pageViews.add(pageScroll(new PlantPage(this)));   // screen 5: the plant quiz
                     continue;   // no grid on the first page: just the six anchors
                 }
                 first.addView(buildTop());

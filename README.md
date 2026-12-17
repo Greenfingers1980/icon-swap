@@ -211,3 +211,7 @@ The six anchors now show each app's own icon (your Quiet Quality or chosen pictu
 ## See-through glass (6.3)
 
 Each of the six icons' plain background colour is now about 40% see-through, so the wood shows through like frosted glass; lettering and emblems stay fully solid. Turn it off in home settings: "Six apps: see-through glass".
+
+## Plant quiz (6.4)
+
+A fifth screen quizzes you on plants three ways: **Describe it** (see the botanical name, say what you know, check the card), **Spell it** (see the common name, type the botanical name; wrong letters are underlined) and **Name it** (see the description, recall the names). It starts with 44 common garden plants; add plants from your RHS lessons by copying the lesson and tapping "Add from a lesson", or with Share → "Add to plant quiz". Three right in a row counts as known; missed plants come back first.
