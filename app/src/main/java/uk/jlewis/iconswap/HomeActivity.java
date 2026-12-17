@@ -1066,7 +1066,7 @@ public class HomeActivity extends Activity {
             row.setPadding(dp(8), dp(8), dp(8), dp(8));
             row.setMinimumHeight(dp(64));
             ImageView iv = new ImageView(this);
-            int slot = Anchors.isOn(this) ? anchors.indexOf(pkg) : -1;
+            int slot = Anchors.isOn(this) && !refinedAnchors() ? anchors.indexOf(pkg) : -1;
             if (slot >= 0) iv.setImageBitmap(Anchors.icon(this, pkg, slot, dp(48) * 2));
             else iv.setImageDrawable(HomeStore.icon(this, pkg));
             row.addView(iv, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -1095,20 +1095,39 @@ public class HomeActivity extends Activity {
         c.setGravity(Gravity.CENTER);
         c.setPadding(0, dp(6), 0, dp(6));
         ImageView iv = new ImageView(this);
-        int s = dp(80);
-        iv.setImageBitmap(has ? Anchors.icon(this, pkg, slot, s * 2) : Anchors.empty(slot, s * 2));
+        boolean refined = refinedAnchors();
+        int s;
+        if (refined) {
+            // as large as the column allows, up to 112dp, with room for the soft shadow
+            int col = getResources().getDisplayMetrics().widthPixels / 3;
+            s = Math.min(dp(112), col - dp(14));
+            iv.setImageBitmap(has ? refinedIcon(pkg, s) : refinedEmpty(s));
+        } else {
+            s = dp(80);
+            iv.setImageBitmap(has ? Anchors.icon(this, pkg, slot, s * 2) : Anchors.empty(slot, s * 2));
+        }
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         c.addView(iv, new LinearLayout.LayoutParams(s, s));
         TextView t = new TextView(this);
         String label = has ? HomeStore.label(this, pkg) : "Add";
         t.setText(label);
-        t.setTextSize(15f);
-        t.setTypeface(Deco.text(this));
         t.setSingleLine(true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(4), dp(6), dp(4), 0);
+        if (refined) {
+            // quiet, spaced lettering in cream, like a maker's mark
+            t.setTextSize(13f);
+            t.setTypeface(Deco.slender(this));
+            t.setLetterSpacing(0.08f);
+            t.setTextColor(Color.argb(235, 243, 235, 221));
+            t.setPadding(dp(4), dp(2), dp(4), 0);
+            t.setShadowLayer(dp(3), 0, dp(1), Color.argb(170, 0, 0, 0));
+        } else {
+            t.setTextSize(15f);
+            t.setTypeface(Deco.text(this));
+            t.setPadding(dp(4), dp(6), dp(4), 0);
+            shadow(t);
+        }
         if (!has) t.setAlpha(0.7f);
-        shadow(t);
         c.addView(t, new LinearLayout.LayoutParams(-1, -2));
         c.setContentDescription(has ? label + ", " + Anchors.COLOUR_NAMES[slot] + " " + Anchors.SHAPES[slot] : "Empty " + Anchors.SHAPES[slot] + ", add an app");
         c.setOnClickListener(v -> { if (has) open(pkg); else pickAnchor(slot); });
@@ -2035,7 +2054,8 @@ public class HomeActivity extends Activity {
                 StudySync.ready(this) ? "Study sync (phone and tablet): " + StudySync.account(this) : "Study sync (phone and tablet): set up",
                 "Calm notifications (digest)",
                 "Focus mode",
-                "Privacy check"};
+                "Privacy check",
+                refinedAnchors() ? "Six apps: refined icons (switch to coloured shapes)" : "Six apps: coloured shapes (switch to refined icons)"};
         new AlertDialog.Builder(this)
                 .setCustomTitle(logoTitle())
                 .setItems(items, (d, which) -> {
@@ -2082,6 +2102,7 @@ public class HomeActivity extends Activity {
                         case 17: startActivity(new Intent(this, DigestActivity.class)); break;
                         case 18: focusMenu(); break;
                         case 19: startActivity(new Intent(this, PrivacyActivity.class)); break;
+                        case 20: hp.edit().putBoolean("anchors_refined", !refinedAnchors()).apply(); refresh(); break;
                     }
                 })
                 .show();
@@ -2156,5 +2177,75 @@ public class HomeActivity extends Activity {
         iv.setContentDescription("Lewis George");
         iv.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1, Ui.dp(this, 150)));
         return iv;
+    }
+    // ------------------------------------------------------------------ refined anchors
+
+    private boolean refinedAnchors() { return hp().getBoolean("anchors_refined", true); }
+
+    /** The app's own (Quiet Quality or chosen) icon, rounded, with a soft shadow and a fine gold edge. */
+    private android.graphics.Bitmap refinedIcon(String pkg, int size) {
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(out);
+        float pad = size * 0.07f;                       // room for the shadow
+        android.graphics.RectF r = new android.graphics.RectF(pad, pad * 0.6f, size - pad, size - pad * 1.4f);
+        float rad = r.width() * 0.23f;
+
+        android.graphics.Paint sh = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        sh.setColor(Color.argb(150, 0, 0, 0));
+        sh.setMaskFilter(new android.graphics.BlurMaskFilter(pad * 0.9f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        android.graphics.RectF sr = new android.graphics.RectF(r);
+        sr.offset(0, pad * 0.45f);
+        cv.drawRoundRect(sr, rad, rad, sh);
+
+        int save = cv.save();
+        android.graphics.Path clip = new android.graphics.Path();
+        clip.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW);
+        cv.clipPath(clip);
+        android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        bg.setColor(Color.rgb(28, 24, 30));
+        cv.drawRect(r, bg);
+        Drawable d = HomeStore.icon(this, pkg);
+        if (d != null) {
+            d.setBounds((int) r.left, (int) r.top, (int) r.right, (int) r.bottom);
+            d.draw(cv);
+        }
+        // gentle top light, like a polished surface
+        android.graphics.Paint gl = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        gl.setShader(new android.graphics.LinearGradient(0, r.top, 0, r.top + r.height() * 0.5f,
+                Color.argb(34, 255, 255, 255), Color.argb(0, 255, 255, 255), android.graphics.Shader.TileMode.CLAMP));
+        cv.drawRect(r, gl);
+        cv.restoreToCount(save);
+
+        android.graphics.Paint edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        edge.setStyle(android.graphics.Paint.Style.STROKE);
+        edge.setStrokeWidth(Math.max(1f, dp(1)));
+        edge.setColor(Color.argb(120, 212, 175, 95));
+        android.graphics.RectF er = new android.graphics.RectF(r);
+        er.inset(edge.getStrokeWidth() / 2, edge.getStrokeWidth() / 2);
+        cv.drawRoundRect(er, rad, rad, edge);
+        return out;
+    }
+
+    /** An empty place: a faint gold outline with a small plus. */
+    private android.graphics.Bitmap refinedEmpty(int size) {
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(out);
+        float pad = size * 0.07f;
+        android.graphics.RectF r = new android.graphics.RectF(pad, pad * 0.6f, size - pad, size - pad * 1.4f);
+        float rad = r.width() * 0.23f;
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.argb(90, 16, 13, 20));
+        cv.drawRoundRect(r, rad, rad, p);
+        p.setStyle(android.graphics.Paint.Style.STROKE);
+        p.setStrokeWidth(dp(1));
+        p.setColor(Color.argb(140, 212, 175, 95));
+        p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(5), dp(4)}, 0));
+        cv.drawRoundRect(r, rad, rad, p);
+        p.setPathEffect(null);
+        p.setStrokeWidth(dp(1) * 1.5f);
+        float cx = r.centerX(), cy = r.centerY(), a = r.width() * 0.12f;
+        cv.drawLine(cx - a, cy, cx + a, cy, p);
+        cv.drawLine(cx, cy - a, cx, cy + a, p);
+        return out;
     }
 }

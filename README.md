@@ -203,3 +203,7 @@ Drop it on the remove bar to take it off; Chrome is told it's gone.
 ## Lewis George (6.1)
 
 The app is now called **Lewis George**. The icon is a watercolour black Cockapoo on grass, and the full logo with the linked calligraphy sits at the top of the main screen and the home settings menu.
+
+## Refined six apps (6.2)
+
+The six anchors now show each app's own icon (your Quiet Quality or chosen picture), larger, rounded, with a soft shadow and a fine gold edge, and quiet spaced lettering underneath. Switch back to the coloured shapes in home settings: "Six apps".
