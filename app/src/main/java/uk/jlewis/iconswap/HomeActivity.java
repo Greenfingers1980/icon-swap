@@ -790,9 +790,13 @@ public class HomeActivity extends Activity {
     private final java.util.Set<String> fetching = new java.util.HashSet<>();
 
     private View buildMeetingsPage() {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setPadding(dp(18), dp(20), dp(18), dp(24));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(18), dp(20), dp(18), dp(24));
+        outer.addView(col, new LinearLayout.LayoutParams(-1, -2));
+        outer.addView(new BibleView(this), new LinearLayout.LayoutParams(-1, -2));   // Bible reading, under the meetings
         fillMeetings(col);
         Runnable tick = new Runnable() {
             @Override public void run() { fillMeetings(col); handler.postDelayed(this, 60_000); }
@@ -801,7 +805,7 @@ public class HomeActivity extends Activity {
             @Override public void onViewAttachedToWindow(View v) { handler.postDelayed(tick, 60_000); }
             @Override public void onViewDetachedFromWindow(View v) { handler.removeCallbacks(tick); }
         });
-        return pageScroll(col);
+        return pageScroll(outer);
     }
 
     private void fillMeetings(LinearLayout col) {
@@ -2057,7 +2061,8 @@ public class HomeActivity extends Activity {
                 "Focus mode",
                 "Privacy check",
                 refinedAnchors() ? "Six apps: refined icons (switch to coloured shapes)" : "Six apps: coloured shapes (switch to refined icons)",
-                hp.getBoolean("anchors_glass", true) ? "Six apps: see-through glass on (turn off)" : "Six apps: see-through glass off (turn on)"};
+                hp.getBoolean("anchors_glass", true) ? "Six apps: see-through glass on (turn off)" : "Six apps: see-through glass off (turn on)",
+                "Bible reading: clear all ticks"};
         new AlertDialog.Builder(this)
                 .setCustomTitle(logoTitle())
                 .setItems(items, (d, which) -> {
@@ -2106,6 +2111,14 @@ public class HomeActivity extends Activity {
                         case 19: startActivity(new Intent(this, PrivacyActivity.class)); break;
                         case 20: hp.edit().putBoolean("anchors_refined", !refinedAnchors()).apply(); refresh(); break;
                         case 21: hp.edit().putBoolean("anchors_glass", !hp.getBoolean("anchors_glass", true)).apply(); refresh(); break;
+                        case 22:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Start your Bible reading again?")
+                                    .setMessage("This removes all " + Bible.doneCount(this) + " ticks, so every chapter shows as unread. It can't be undone.")
+                                    .setPositiveButton("Clear all ticks", (d2, w2) -> { Bible.clearAll(this); refresh(); })
+                                    .setNegativeButton("Keep them", null)
+                                    .show();
+                            break;
                     }
                 })
                 .show();

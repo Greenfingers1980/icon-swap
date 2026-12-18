@@ -43,6 +43,7 @@ public class ReaderActivity extends Activity {
     private boolean extracted, original;
     private String url, readerHtml;
     private Reading.Article article;
+    private int bible = -1;   // a Bible chapter being read, or -1
 
     private int dp(int v) { return Ui.dp(this, v); }
 
@@ -53,6 +54,7 @@ public class ReaderActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         url = getIntent().getStringExtra("url");
+        bible = getIntent().getIntExtra("bible", -1);
         try { article = Reading.Article.from(new JSONObject(getIntent().getStringExtra("article"))); }
         catch (Exception e) {
             article = new Reading.Article();
@@ -73,7 +75,7 @@ public class ReaderActivity extends Activity {
         back.setOnClickListener(v -> finish());
         bar.addView(back);
         TextView src = new TextView(this);
-        src.setText(article.src == null ? "" : article.src.toUpperCase(Locale.UK));
+        src.setText(bible >= 0 ? Bible.name(bible).toUpperCase(Locale.UK) : article.src == null ? "" : article.src.toUpperCase(Locale.UK));
         src.setTextSize(12);
         src.setLetterSpacing(0.14f);
         src.setTypeface(Deco.text(this));
@@ -117,7 +119,7 @@ public class ReaderActivity extends Activity {
         load.setBackgroundColor(BG);
         load.setPadding(dp(32), 0, dp(32), 0);
         status = new TextView(this);
-        status.setText("Fetching the article…");
+        status.setText(bible >= 0 ? "Opening " + Bible.name(bible) + "…" : "Fetching the article…");
         status.setTextSize(20);
         status.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD));
         status.setTextColor(CREAM);
@@ -133,6 +135,21 @@ public class ReaderActivity extends Activity {
         loading = load;
         body.addView(load, new FrameLayout.LayoutParams(-1, -1));
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+        if (bible >= 0) {
+            // always-visible tick button, so it works on the full page too
+            TextView tick = new TextView(this);
+            boolean was = Bible.isDone(this, bible);
+            tick.setText(was ? "✓ " + Bible.name(bible) + " is ticked" : "Finished ✓  Tick " + Bible.name(bible));
+            tick.setTextSize(16);
+            tick.setTypeface(Deco.text(this));
+            tick.setGravity(Gravity.CENTER);
+            tick.setTextColor(was ? Deco.GOLD_LIGHT : Color.parseColor("#141117"));
+            tick.setBackground(Ui.box(this, was ? Color.parseColor("#1E1A22") : Deco.GOLD, Deco.GOLD, 14));
+            tick.setOnClickListener(v -> markRead());
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, dp(50));
+            tl.setMargins(dp(14), dp(8), dp(14), dp(10));
+            root.addView(tick, tl);
+        }
         setContentView(root);
 
         if (url == null || !url.startsWith("http")) { finish(); return; }
@@ -249,7 +266,7 @@ public class ReaderActivity extends Activity {
                 JSONObject r = new JSONObject((String) o);
                 String content = r.optString("c");
                 int words = r.optInt("w");
-                if (content.isEmpty() || words < 120) return;
+                if (content.isEmpty() || words < (bible >= 0 ? 15 : 120)) return;
                 extracted = true;
                 showReader(r, words);
             } catch (Exception ignored) {}
@@ -296,8 +313,9 @@ public class ReaderActivity extends Activity {
                 + "<h1>" + esc(title) + "</h1>"
                 + (by.isEmpty() ? "<div class=by></div>" : "<div class=by>" + esc(by) + "</div>")
                 + hero + r.optString("c")
-                + "<div class=end><a href=\"" + DONE + "\">" + (read ? "Done ✓ Back to Spare Minutes" : "Finished ✓ Mark as read") + "</a></div>"
-                + "<div class=src>From " + esc(site) + ". Shown in Spare Minutes · the full page is under “Original”.</div>"
+                + "<div class=end><a href=\"" + DONE + "\">" + (bible >= 0 ? (Bible.isDone(this, bible) ? "Done ✓ Back" : "Finished ✓ Tick this chapter")
+                        : read ? "Done ✓ Back to Spare Minutes" : "Finished ✓ Mark as read") + "</a></div>"
+                + "<div class=src>From " + esc(site) + (bible >= 0 ? " · New World Translation (study edition)." : ". Shown in Spare Minutes · the full page is under “Original”.") + "</div>"
                 + "</body></html>";
         original = false;
         page.getSettings().setJavaScriptEnabled(false);
@@ -339,6 +357,14 @@ public class ReaderActivity extends Activity {
     }
 
     private void markRead() {
+        if (bible >= 0) {
+            if (!Bible.isDone(this, bible)) {
+                Bible.set(this, bible, true);
+                android.widget.Toast.makeText(this, Bible.name(bible) + " ticked.", android.widget.Toast.LENGTH_SHORT).show();
+            }
+            finish();
+            return;
+        }
         Reading.setRead(this, article, true);
         android.widget.Toast.makeText(this, "Marked as read.", android.widget.Toast.LENGTH_SHORT).show();
         finish();

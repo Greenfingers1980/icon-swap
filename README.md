@@ -215,3 +215,7 @@ Each of the six icons' plain background colour is now about 40% see-through, so 
 ## Plant quiz (6.4)
 
 A fifth screen quizzes you on plants three ways: **Describe it** (see the botanical name, say what you know, check the card), **Spell it** (see the common name, type the botanical name; wrong letters are underlined) and **Name it** (see the description, recall the names). It starts with 44 common garden plants; add plants from your RHS lessons by copying the lesson and tapping "Add from a lesson", or with Share → "Add to plant quiz". Three right in a row counts as known; missed plants come back first.
+
+## Bible reading (6.5)
+
+Under the meetings on the Meetings screen: every Bible book with a tick box for each chapter. Tap a chapter number to read it (New World Translation study edition from wol.jw.org, shown in the app), then tap "Finished ✓ Tick" to mark it. Press and hold to open it in JW Library instead. "Next to read" picks up after your furthest ticked chapter. Clear all ticks in home settings: "Bible reading: clear all ticks".
