@@ -219,3 +219,7 @@ A fifth screen quizzes you on plants three ways: **Describe it** (see the botani
 ## Bible reading (6.5)
 
 Under the meetings on the Meetings screen: every Bible book with a tick box for each chapter. Tap a chapter number to read it (New World Translation study edition from wol.jw.org, shown in the app), then tap "Finished ✓ Tick" to mark it. Press and hold to open it in JW Library instead. "Next to read" picks up after your furthest ticked chapter. Clear all ticks in home settings: "Bible reading: clear all ticks".
+
+## Plants from the Education Charter (6.6)
+
+The plant quiz now uses only the plants in the "Plant names to learn" table of the Education Charter. A daily scheduled task copies that table into an all-day Google Calendar entry ("Lewis George plant list 1", 1 Dec 2026, tagged [jlewis:plants], one `PLANT | botanical | common | family | habit | care | lesson` line per plant), and the Plants screen reads it from the phone's calendar. "Check for new plants" syncs straight away. The starter set is still available from the plant set button.

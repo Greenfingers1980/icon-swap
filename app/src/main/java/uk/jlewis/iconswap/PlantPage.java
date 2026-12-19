@@ -73,9 +73,10 @@ final class PlantPage extends LinearLayout {
         title.setGravity(Gravity.CENTER);
         shade(title);
         addView(title, new LayoutParams(-1, -2));
-        int mineCount = Plants.mine(ctx).size();
-        TextView sub = tv(deck.size() + " plants \u00b7 " + Plants.known(ctx, mode, deck) + " known"
-                + (mineCount > 0 ? " \u00b7 " + mineCount + " from your lessons" : ""), 14, Deco.text(ctx), SOFT);
+        lastCount = deck.size();
+        String from = "charter".equals(Plants.deckChoice(ctx)) ? " from your charter" : "";
+        TextView sub = tv(deck.size() + (deck.size() == 1 ? " plant" : " plants") + from + " \u00b7 " + Plants.known(ctx, mode, deck) + " known",
+                14, Deco.text(ctx), SOFT);
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, dp(2), 0, dp(12));
         shade(sub);
@@ -96,7 +97,17 @@ final class PlantPage extends LinearLayout {
         addView(card, clp);
 
         if (cur == null) {
-            card.addView(tv("No plants yet. Tap \u201cAdd from a lesson\u201d below.", 17, Deco.text(ctx), CREAM));
+            if (!Plants.canReadCalendar(ctx)) {
+                card.addView(tv("Your plants come from the \u201cPlant names to learn\u201d table in your Education Charter, through your Google Calendar. Allow calendar access so this screen can read them.",
+                        16, Deco.text(ctx), CREAM));
+                card.addView(bigButton("Allow calendar access", v -> {
+                    if (ctx instanceof android.app.Activity)
+                        ((android.app.Activity) ctx).requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, 7311);
+                }), btnLp());
+            } else {
+                card.addView(tv("No plants yet. They appear here once your RHS lessons add them to the \u201cPlant names to learn\u201d table in your Education Charter. Tap \u201cCheck for new plants\u201d below.",
+                        16, Deco.text(ctx), CREAM));
+            }
         } else if (Plants.SPELL.equals(mode)) {
             drawSpell(card);
         } else if (Plants.NAME.equals(mode)) {
@@ -117,8 +128,7 @@ final class PlantPage extends LinearLayout {
         LinearLayout tools = new LinearLayout(ctx);
         tools.setOrientation(HORIZONTAL);
         tools.setGravity(Gravity.CENTER);
-        tools.addView(smallButton("Add from a lesson", v -> addFromClipboard()), chipLp());
-        tools.addView(smallButton("My plants", v -> myPlants()), chipLp());
+        tools.addView(smallButton("Check for new plants", v -> checkNow()), chipLp());
         tools.addView(smallButton(deckLabel(), v -> chooseDeck()), chipLp());
         LayoutParams tlp = new LayoutParams(-1, -2);
         tlp.setMargins(0, dp(16), 0, 0);
@@ -376,15 +386,41 @@ final class PlantPage extends LinearLayout {
 
     private String deckLabel() {
         switch (Plants.deckChoice(ctx)) {
-            case "mine": return "Lesson plants";
-            case "starter": return "Starter set";
-            default: return "All plants";
+            case "both": return "Charter + starter set";
+            case "starter": return "Starter set only";
+            default: return "Charter plants only";
         }
     }
 
+    private int lastCount = -1;
+
+    /** Ask Google to sync, then look again a few seconds later. */
+    private void checkNow() {
+        StudySync.nudge(ctx);
+        Plants.forgetCharterCache();
+        Toast.makeText(ctx, "Checking your charter for new plants\u2026", Toast.LENGTH_SHORT).show();
+        int before = Plants.charterNow(ctx).size();
+        postDelayed(() -> {
+            Plants.forgetCharterCache();
+            int after = Plants.charterNow(ctx).size();
+            Toast.makeText(ctx, after > before ? (after - before) + " new plant" + (after - before == 1 ? "" : "s") + " added"
+                    : after + " plants, all up to date", Toast.LENGTH_SHORT).show();
+            if (cur == null) next(); else draw();
+        }, 6000);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (!has) return;
+        Plants.forgetCharterCache();
+        int n = Plants.deck(ctx).size();
+        if (n != lastCount) { if (cur == null) next(); else draw(); }
+    }
+
     private void chooseDeck() {
-        String[] opts = {"All plants (lessons and starter set)", "Only plants from my lessons", "Only the starter set"};
-        String[] vals = {"both", "mine", "starter"};
+        String[] opts = {"Charter plants only (from my RHS lessons)", "Charter plants and the starter set", "Starter set only"};
+        String[] vals = {"charter", "both", "starter"};
         new AlertDialog.Builder(ctx)
                 .setTitle("Which plants to quiz")
                 .setItems(opts, (d, w) -> { Plants.setDeckChoice(ctx, vals[w]); cur = null; next(); })

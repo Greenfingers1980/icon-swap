@@ -124,19 +124,132 @@ final class Plants {
         saveMine(c, l);
     }
 
-    /** Which plants the quiz uses: "both" (default), "mine" or "starter". */
-    static String deckChoice(Context c) { return sp(c).getString("deck", "both"); }
-    static void setDeckChoice(Context c, String v) { sp(c).edit().putString("deck", v).apply(); }
+    // ------------------------------------------------------------------ the charter's plant list (via Google Calendar)
+
+    static final String TAG = "[jlewis:plants]";
+
+    static boolean canReadCalendar(Context c) {
+        return c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Reads the mirror of the Education Charter's "Plant names to learn" table, kept in
+     * all-day calendar entries tagged [jlewis:plants], one line per plant:
+     *   PLANT | botanical | common | family | habit | care | lesson
+     * The last good copy is kept, so the quiz still works offline.
+     */
+    static List<Plant> charter(Context c) {
+        List<Plant> out = new ArrayList<>();
+        boolean read = false;
+        if (canReadCalendar(c)) {
+            android.database.Cursor cur = null;
+            try {
+                cur = c.getContentResolver().query(android.provider.CalendarContract.Events.CONTENT_URI,
+                        new String[]{android.provider.CalendarContract.Events.TITLE, android.provider.CalendarContract.Events.DESCRIPTION},
+                        android.provider.CalendarContract.Events.DESCRIPTION + " LIKE ? AND " + android.provider.CalendarContract.Events.DELETED + "=0",
+                        new String[]{"%" + TAG + "%"}, android.provider.CalendarContract.Events.TITLE + " ASC");
+                if (cur != null) {
+                    read = true;
+                    Set<String> seen = new HashSet<>();
+                    while (cur.moveToNext()) {
+                        String d = cur.getString(1);
+                        if (d == null) continue;
+                        d = d.replaceAll("(?i)<br\\s*/?>", "\n").replaceAll("<[^>]+>", "").replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"");
+                        for (String line : d.split("\n")) {
+                            line = line.trim();
+                            if (!line.toUpperCase(Locale.UK).startsWith("PLANT") || !line.contains("|")) continue;
+                            String[] f = line.split("\\|", -1);
+                            if (f.length < 3 || f[1].trim().isEmpty()) continue;
+                            Plant p = new Plant();
+                            p.bot = f[1].trim();
+                            p.common = f[2].trim();
+                            if (f.length > 3) p.family = f[3].trim();
+                            if (f.length > 4) p.type = f[4].trim();
+                            if (f.length > 5) p.care = f[5].trim();
+                            if (f.length > 6 && !f[6].trim().isEmpty()) p.features = "";
+                            if (seen.add(p.key())) out.add(p);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (cur != null) cur.close();
+            }
+        }
+        if (read && !out.isEmpty()) {
+            saveList(c, "charter", out);
+            sp(c).edit().putLong("charter_at", System.currentTimeMillis()).apply();
+            return out;
+        }
+        return loadList(c, "charter");
+    }
+
+    static long charterCheckedAt(Context c) { return sp(c).getLong("charter_at", 0); }
+
+    private static void saveList(Context c, String key, List<Plant> l) {
+        JSONArray a = new JSONArray();
+        try {
+            for (Plant p : l) {
+                JSONObject o = new JSONObject();
+                o.put("bot", p.bot); o.put("common", p.common); o.put("family", p.family);
+                o.put("type", p.type); o.put("features", p.features); o.put("care", p.care);
+                a.put(o);
+            }
+        } catch (Exception ignored) {}
+        sp(c).edit().putString(key, a.toString()).apply();
+    }
+
+    private static List<Plant> loadList(Context c, String key) {
+        List<Plant> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(sp(c).getString(key, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                Plant p = new Plant();
+                p.bot = o.optString("bot"); p.common = o.optString("common"); p.family = o.optString("family");
+                p.type = o.optString("type"); p.features = o.optString("features"); p.care = o.optString("care");
+                if (!p.bot.isEmpty()) out.add(p);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private static List<Plant> charterCache;
+    private static long charterCacheAt;
+
+    /** The charter list, re-read from the calendar at most once a minute. */
+    static List<Plant> charterNow(Context c) {
+        long now = System.currentTimeMillis();
+        if (charterCache == null || now - charterCacheAt > 60_000) {
+            // ask Google to refresh the calendar a few times a day, so new plants arrive by themselves
+            if (now - sp(c).getLong("nudged", 0) > 6 * 3_600_000L) {
+                StudySync.nudge(c);
+                sp(c).edit().putLong("nudged", now).apply();
+            }
+            charterCache = charter(c);
+            charterCacheAt = now;
+        }
+        return charterCache;
+    }
+
+    static void forgetCharterCache() { charterCache = null; }
+
+    /** Which plants the quiz uses: "charter" (default: only your RHS lesson plants), "both" (charter plus starter set) or "starter". */
+    static String deckChoice(Context c) {
+        String d = sp(c).getString("deck2", "charter");
+        return d;
+    }
+    static void setDeckChoice(Context c, String v) { sp(c).edit().putString("deck2", v).apply(); }
 
     static List<Plant> deck(Context c) {
         String d = deckChoice(c);
-        List<Plant> mine = mine(c);
         List<Plant> out = new ArrayList<>();
-        if (!"starter".equals(d)) out.addAll(mine);
-        if (!"mine".equals(d) || mine.isEmpty()) {
+        if (!"starter".equals(d)) out.addAll(charterNow(c));
+        if (!"charter".equals(d)) {
             Set<String> have = new HashSet<>();
             for (Plant p : out) have.add(p.key());
-            for (Plant p : starter(c)) if (!have.contains(p.key())) out.add(p);
+            for (Plant p : mine(c)) if (have.add(p.key())) out.add(p);
+            for (Plant p : starter(c)) if (have.add(p.key())) out.add(p);
         }
         return out;
     }
