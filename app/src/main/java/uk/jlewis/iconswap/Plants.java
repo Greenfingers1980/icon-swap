@@ -324,8 +324,39 @@ final class Plants {
     }
 
     /** Which letters of the correct name were missing or wrong in the attempt (case and quotes ignored). */
+    /** Spelling counts as right if the letters match; spaces around the hybrid sign don't matter. */
+    static boolean spelledRight(String attempt, String correct) {
+        String a = norm(attempt), b = norm(correct);
+        return a.equals(b) || a.replace(" ", "").equals(b.replace(" ", ""));
+    }
+
+    /** A plain x and the hybrid sign × are the same letter here, as are straight and curly quotes. */
+    private static String same(String s) {
+        return s.toLowerCase(Locale.UK).replace('\u00d7', 'x').replace('\u2018', '\'').replace('\u2019', '\'');
+    }
+
+    /** Letters in the attempt that aren't in the correct name (extra or wrong letters), for crossing out. */
+    static boolean[] extraLetters(String attempt, String correct) {
+        String a = same(attempt), b = same(correct).replace(" ", "");
+        int n = a.length(), m = b.length();
+        int[][] L = new int[n + 1][m + 1];
+        for (int i = n - 1; i >= 0; i--)
+            for (int j = m - 1; j >= 0; j--)
+                L[i][j] = a.charAt(i) == b.charAt(j) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+        boolean[] extra = new boolean[n];
+        Arrays.fill(extra, true);
+        int i = 0, j = 0;
+        while (i < n) {
+            if (a.charAt(i) == ' ') { extra[i] = false; i++; continue; }
+            if (j < m && a.charAt(i) == b.charAt(j)) { extra[i] = false; i++; j++; }
+            else if (j < m && L[i][j + 1] > L[i + 1][j]) j++;
+            else i++;
+        }
+        return extra;
+    }
+
     static boolean[] wrongLetters(String attempt, String correct) {
-        String a = attempt.toLowerCase(Locale.UK), b = correct.toLowerCase(Locale.UK);
+        String a = same(attempt).replace(" ", ""), b = same(correct);
         int n = a.length(), m = b.length();
         int[][] L = new int[n + 1][m + 1];
         for (int i = n - 1; i >= 0; i--)
@@ -335,6 +366,7 @@ final class Plants {
         Arrays.fill(wrong, true);
         int i = 0, j = 0;
         while (i < n && j < m) {
+            if (b.charAt(j) == ' ') { wrong[j] = false; j++; continue; }
             if (a.charAt(i) == b.charAt(j)) { wrong[j] = false; i++; j++; }
             else if (L[i + 1][j] >= L[i][j + 1]) i++;
             else j++;

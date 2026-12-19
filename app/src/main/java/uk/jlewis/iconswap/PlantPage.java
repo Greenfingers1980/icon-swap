@@ -180,6 +180,11 @@ final class PlantPage extends LinearLayout {
         card.addView(common);
         String meta = join(cur.type, cur.family.isEmpty() ? "" : "family " + cur.family);
         if (!meta.isEmpty()) card.addView(tv(meta, 14, Deco.text(ctx), SOFT));
+        if (spellResult == null && cur.bot.indexOf('\u00d7') >= 0) {
+            TextView hx = tv("This one is a hybrid: type an ordinary x for the \u00d7 sign.", 13, Deco.text(ctx), SOFT);
+            hx.setPadding(0, dp(6), 0, 0);
+            card.addView(hx);
+        }
 
         if (spellResult == null) {
             EditText in = new EditText(ctx);
@@ -189,10 +194,13 @@ final class PlantPage extends LinearLayout {
             in.setTypeface(Typeface.create(Deco.text(ctx), Typeface.ITALIC));
             in.setTextColor(CREAM);
             in.setHintTextColor(Color.argb(110, 243, 221, 164));
-            in.setSingleLine(true);
+            // wraps onto a second line instead of sliding the start off the screen
+            in.setSingleLine(false);
+            in.setMaxLines(3);
+            in.setHorizontallyScrolling(false);
             // no suggestions or autocorrect, so it really tests your spelling
-            in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             in.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            in.setRawInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             in.setBackground(Ui.box(ctx, Color.argb(120, 0, 0, 0), Color.argb(150, 212, 175, 95), 12));
             in.setPadding(dp(14), dp(10), dp(14), dp(10));
             in.setOnEditorActionListener((v, id, e) -> {
@@ -210,13 +218,27 @@ final class PlantPage extends LinearLayout {
             card.addView(skip, new LayoutParams(-1, -2));
         } else {
             boolean ok = "right".equals(spellResult);
-            TextView verdict = tv(ok ? "Spot on." : "skip".equals(spellResult) ? "Here it is:" : "Not quite. The letters to check are underlined:",
+            TextView verdict = tv(ok ? "Spot on." : "skip".equals(spellResult) ? "Here it is:"
+                            : "Not quite. Letters you added are crossed out; letters you missed are underlined.",
                     16, Deco.text(ctx), ok ? GREEN : AMBER);
             verdict.setPadding(0, dp(12), 0, dp(2));
             card.addView(verdict);
             if (!ok && !typed.isEmpty()) {
-                TextView you = tv("You wrote: " + typed, 15, Deco.text(ctx), SOFT);
+                SpannableStringBuilder ys = new SpannableStringBuilder("You wrote: ");
+                int start = ys.length();
+                ys.append(typed);
+                boolean[] extra = Plants.extraLetters(typed, cur.bot);
+                for (int k = 0; k < extra.length; k++) {
+                    if (!extra[k]) continue;
+                    ys.setSpan(new ForegroundColorSpan(AMBER), start + k, start + k + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    ys.setSpan(new android.text.style.StrikethroughSpan(), start + k, start + k + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+                TextView you = tv("", 16, Deco.text(ctx), SOFT);
+                you.setText(ys);
                 card.addView(you);
+                TextView correctLabel = tv("Correct:", 13, Deco.text(ctx), SOFT);
+                correctLabel.setPadding(0, dp(8), 0, 0);
+                card.addView(correctLabel);
             }
             card.addView(marked(cur.bot, ok || typed.isEmpty() ? null : typed), new LayoutParams(-1, -2));
             details(card, false, false);
@@ -227,7 +249,7 @@ final class PlantPage extends LinearLayout {
     private void check(EditText in) {
         typed = in.getText().toString().trim();
         if (typed.isEmpty()) return;
-        boolean ok = Plants.norm(typed).equals(Plants.norm(cur.bot));
+        boolean ok = Plants.spelledRight(typed, cur.bot);
         spellResult = ok ? "right" : "wrong";
         hideKeyboard(in);
         mark(ok);
