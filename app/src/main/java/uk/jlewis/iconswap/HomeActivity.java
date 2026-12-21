@@ -54,7 +54,7 @@ public class HomeActivity extends Activity {
     private static final int EDIT = 11;
     private static final int COLS = 4;
     /** With the ADHD home on: 1 = clock only, 2 = six anchors, 3 = Study, 4 = Meetings, then the app pages. */
-    private static final int EXTRA_PAGES = 4;   // anchors, Study, Meetings, Plants
+    private static final int EXTRA_PAGES = 3 + Cards.IDS.length;   // anchors, Study, Meetings, then one per study subject
 
     private FrameLayout root;
     private Pager pager;
@@ -317,7 +317,8 @@ public class HomeActivity extends Activity {
                     pageViews.add(fs);
                     pageViews.add(buildLessonsPage());    // screen 2: study lessons
                     pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
-                    pageViews.add(pageScroll(new PlantPage(this)));   // screen 5: the plant quiz
+                    for (String sid : Cards.IDS)   // one screen per subject: RHS (with the plant quiz), BHI, English, …
+                        pageViews.add(pageScroll(new SubjectPage(this, sid, this::startLessonById)));
                     continue;   // no grid on the first page: just the six anchors
                 }
                 first.addView(buildTop());
@@ -691,6 +692,10 @@ public class HomeActivity extends Activity {
     }
 
     /** Opens Claude with the request typed in; he taps send and Claude starts the lesson task. */
+    private void startLessonById(String lessonId) {
+        for (Lessons.Subject s : Lessons.SUBJECTS) if (s.id.equals(lessonId)) { startLesson(s); return; }
+    }
+
     private void startLesson(Lessons.Subject s) {
         setUpSync(false);
         if (Focus.auto(this)) Focus.start(this, s.name, Focus.length(this));

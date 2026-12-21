@@ -223,3 +223,12 @@ Under the meetings on the Meetings screen: every Bible book with a tick box for 
 ## Plants from the Education Charter (6.6)
 
 The plant quiz now uses only the plants in the "Plant names to learn" table of the Education Charter. A daily scheduled task copies that table into an all-day Google Calendar entry ("Lewis George plant list 1", 1 Dec 2026, tagged [jlewis:plants], one `PLANT | botanical | common | family | habit | care | lesson` line per plant), and the Plants screen reads it from the phone's calendar. "Check for new plants" syncs straight away. The starter set is still available from the plant set button.
+
+## Subject screens (7.0)
+
+After Meetings there is one screen per subject: RHS, BHI, English, Maths, Business, Technical drawing, Handwriting and Spiritual. Each shows where you are, weak points first, a **Test myself** button (10 cards: weak and missed first, then the ones not seen for longest; Got it / Missed; three right in a row clears a weak point) and **Read all cards**.
+
+- Cards come from one Markdown file per subject (`subject:`, `updated:`, `where I am:`, `## sections`, `### question` cards, `tags:`, `weak:`). The eight current files are built in (`assets/cards`). Replace one by sharing it to **Add to my study cards**, opening it with Lewis George, or "Replace this subject's card file" on its screen. A newer file can also arrive by calendar: an all-day event whose description starts `[jlewis:cards:<id>]` (or `[jlewis:cards:<id>:2]`… for long files) followed by the file. The newest `updated:` date wins.
+- RHS also turns every plant from the Education Charter calendar list into a card, and keeps the plant spelling quiz ("Spell plant names").
+- Handwriting shows the next Palmer lesson with Done and Repeat; Spiritual shows today's paragraphs with a JW Library button and no scores.
+- Test results and the Palmer lesson number are copied to an all-day calendar entry per subject (`[jlewis:cardstate:<id>]`, "Lewis George progress: …" on 1 Dec 2026), so phone and tablet stay in step.
