@@ -103,6 +103,7 @@ public class HomeActivity extends Activity {
         swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onFling(MotionEvent a, MotionEvent z, float vx, float vy) {
                 if (a == null) return false;
+                if (blockDrawerSwipe) return false;   // a long page that can still scroll: swiping up just scrolls
                 if (vy < -700 && Math.abs(vy) > Math.abs(vx) * 1.5f && z.getY() < a.getY() - dp(60)) { openDrawer(); return true; }
                 return false;
             }
@@ -616,6 +617,21 @@ public class HomeActivity extends Activity {
         c.setPadding(dp(18), dp(14), dp(18), dp(14));
         c.setBackground(Ui.box(this, Color.argb(185, 16, 13, 20), Color.argb(150, 212, 175, 95), 18));
         return c;
+    }
+
+    private boolean blockDrawerSwipe;
+
+    /** Whether this view, or a scrolling view inside it, can still scroll that way (1 = further down). */
+    private static boolean canScroll(View v, int dir) {
+        if (v.canScrollVertically(dir)) return true;
+        if (v instanceof android.view.ViewGroup && !(v instanceof android.widget.ScrollView)) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = g.getChildAt(i);
+                if (c.getVisibility() == View.VISIBLE && (c instanceof android.widget.ScrollView || c instanceof android.view.ViewGroup) && canScroll(c, dir)) return true;
+            }
+        }
+        return false;
     }
 
     private View pageScroll(LinearLayout col) {
@@ -1406,6 +1422,13 @@ public class HomeActivity extends Activity {
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // On a page that scrolls (Meetings, Bible reading, subjects), swipe up for all apps only
+                // works once you're at the bottom, and only from the lower part of the screen.
+                View page = current >= 0 && current < pages.size() ? pages.get(current) : null;
+                boolean scrolls = page != null && (canScroll(page, 1) || canScroll(page, -1));
+                blockDrawerSwipe = scrolls && (canScroll(page, 1) || e.getY() < getHeight() * 0.6f);
+            }
             swipe.onTouchEvent(e);
             return super.dispatchTouchEvent(e);
         }
