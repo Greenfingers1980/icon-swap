@@ -46,6 +46,8 @@ final class SubjectPage extends LinearLayout {
     private List<Cards.Card> round = new ArrayList<>();
     private int pos, right;
     private boolean shown;
+    private String typed = "";
+    private String verdict = "";            // "", "right", "wrong" (auto-marked) or "self"
     private final List<String> missed = new ArrayList<>();
     private int seen = -1;
 
@@ -198,7 +200,7 @@ final class SubjectPage extends LinearLayout {
         List<Cards.Card> ordered = spiritual() ? new ArrayList<>(all) : Cards.order(ctx, id, all);
         round = ordered.subList(0, spiritual() ? ordered.size() : Math.min(ROUND, ordered.size()));
         round = new ArrayList<>(round);
-        pos = 0; right = 0; shown = false;
+        pos = 0; right = 0; shown = false; typed = ""; verdict = "";
         missed.clear();
         mode = "test";
         draw();
@@ -214,25 +216,71 @@ final class SubjectPage extends LinearLayout {
         TextView q = tv("", 23, Deco.text(ctx), Deco.GOLD_LIGHT);
         q.setText(md(c.q));
         k.addView(q);
+
         if (!shown) {
-            TextView hint = tv("Say the answer out loud, then tap to check.", 14, Deco.text(ctx), SOFT);
-            hint.setPadding(0, dp(10), 0, 0);
-            k.addView(hint);
-            k.setOnClickListener(v -> { shown = true; draw(); });
+            EditText in = new EditText(ctx);
+            in.setHint("Type your answer");
+            in.setText(typed);
+            in.setTextSize(18);
+            in.setTypeface(Deco.text(ctx));
+            in.setTextColor(CREAM);
+            in.setHintTextColor(Color.argb(110, 243, 221, 164));
+            in.setMinLines(2);
+            in.setMaxLines(6);
+            in.setGravity(Gravity.TOP | Gravity.START);
+            // no suggestions or autocorrect, so spelling and names are really tested
+            in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            in.setBackground(Ui.box(ctx, Color.argb(120, 0, 0, 0), Color.argb(150, 212, 175, 95), 12));
+            in.setPadding(dp(14), dp(10), dp(14), dp(10));
+            LayoutParams il = new LayoutParams(-1, -2);
+            il.setMargins(0, dp(14), 0, 0);
+            k.addView(in, il);
+            if (c.q.indexOf('\u00d7') >= 0 || c.a.indexOf('\u00d7') >= 0) {
+                TextView hx = tv("Type an ordinary x for the \u00d7 sign.", 12, Deco.text(ctx), SOFT);
+                hx.setPadding(0, dp(6), 0, 0);
+                k.addView(hx);
+            }
             addView(k, lp(6));
-            addView(bigButton("Show the answer", v -> { shown = true; draw(); }), lp(14));
+            addView(bigButton("Check my answer", v -> check(in, c)), lp(14));
+            TextView skip = tv("I don\u2019t know \u2013 show me", 14, Deco.text(ctx), SOFT);
+            skip.setGravity(Gravity.CENTER);
+            skip.setPadding(0, dp(12), 0, 0);
+            shade(skip);
+            skip.setOnClickListener(v -> {
+                typed = "";
+                shown = true;
+                if (spiritual()) verdict = "self";
+                else { verdict = "wrong"; Cards.mark(ctx, id, c, false); missed.add(plain(c.q)); }
+                draw();
+            });
+            addView(skip, new LayoutParams(-1, -2));
         } else {
+            List<String> keys = Answer.keyWords(c.a);
+            List<String> used = Answer.used(keys, typed);
+            if (!typed.isEmpty()) {
+                TextView yl = tv("You wrote", 12, Deco.text(ctx), SOFT);
+                yl.setPadding(0, dp(12), 0, 0);
+                k.addView(yl);
+                k.addView(tv(typed, 17, Deco.text(ctx), CREAM));
+            }
             View rule = new View(ctx);
             rule.setBackgroundColor(Color.argb(90, 212, 175, 95));
             LayoutParams rl = new LayoutParams(-1, Math.max(1, dp(1)));
-            rl.setMargins(0, dp(12), 0, dp(10));
+            rl.setMargins(0, dp(12), 0, dp(8));
             k.addView(rule, rl);
+            k.addView(tv("Answer", 12, Deco.text(ctx), SOFT));
             TextView a = tv("", 18, Deco.text(ctx), CREAM);
-            a.setText(md(c.a));
+            a.setText(Answer.highlight(md(c.a), used, GREEN));
             k.addView(a);
+            if ("right".equals(verdict)) k.addView(note("Right. Marked as got it.", GREEN));
+            else if ("wrong".equals(verdict) && !typed.isEmpty()) k.addView(note("Not quite. Marked as missed.", AMBER));
+            else if ("self".equals(verdict) && !typed.isEmpty() && !keys.isEmpty() && !spiritual())
+                k.addView(note("You used " + used.size() + " of " + keys.size() + " key words (shown in green). Did you get the point?", SOFT));
             addView(k, lp(6));
-            if (spiritual()) {
-                addView(bigButton(pos + 1 < round.size() ? "Next card" : "Finish", v -> { pos++; shown = false; draw(); }), lp(14));
+
+            if (spiritual() || !"self".equals(verdict)) {
+                addView(bigButton(pos + 1 < round.size() ? "Next card" : "Finish", v -> next()), lp(14));
             } else {
                 LinearLayout row = new LinearLayout(ctx);
                 row.setOrientation(HORIZONTAL);
@@ -246,16 +294,51 @@ final class SubjectPage extends LinearLayout {
         stop.setGravity(Gravity.CENTER);
         stop.setPadding(0, dp(16), 0, 0);
         shade(stop);
-        stop.setOnClickListener(v -> { round = new ArrayList<>(round.subList(0, pos)); mode = pos == 0 ? "home" : "done"; draw(); });
+        stop.setOnClickListener(v -> {
+            int answered = shown && !"self".equals(verdict) ? pos + 1 : pos;
+            round = new ArrayList<>(round.subList(0, answered));
+            mode = round.isEmpty() ? "home" : "done";
+            draw();
+        });
         addView(stop, new LayoutParams(-1, -2));
+    }
+
+    private TextView note(String text, int colour) {
+        TextView t = tv(text, 14, Deco.text(ctx), colour);
+        t.setPadding(0, dp(10), 0, 0);
+        return t;
+    }
+
+    /** Checks a typed answer: exact for numbers and short answers, otherwise shows key words and lets him judge. */
+    private void check(EditText in, Cards.Card c) {
+        typed = in.getText().toString().trim();
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) ctx.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(in.getWindowToken(), 0);
+        if (typed.isEmpty()) return;
+        shown = true;
+        if (spiritual()) { verdict = "self"; draw(); return; }
+        Boolean auto = Answer.autoMark(typed, c.a);
+        if (auto == null) verdict = "self";
+        else {
+            verdict = auto ? "right" : "wrong";
+            Cards.mark(ctx, id, c, auto);
+            if (auto) right++; else missed.add(plain(c.q));
+        }
+        draw();
+    }
+
+    private void next() {
+        pos++;
+        shown = false;
+        typed = "";
+        verdict = "";
+        draw();
     }
 
     private void answer(Cards.Card c, boolean ok) {
         Cards.mark(ctx, id, c, ok);
         if (ok) right++; else missed.add(plain(c.q));
-        pos++;
-        shown = false;
-        draw();
+        next();
     }
 
     private void drawDone() {

@@ -232,3 +232,7 @@ After Meetings there is one screen per subject: RHS, BHI, English, Maths, Busine
 - RHS also turns every plant from the Education Charter calendar list into a card, and keeps the plant spelling quiz ("Spell plant names").
 - Handwriting shows the next Palmer lesson with Done and Repeat; Spiritual shows today's paragraphs with a JW Library button and no scores.
 - Test results and the Palmer lesson number are copied to an all-day calendar entry per subject (`[jlewis:cardstate:<id>]`, "Lewis George progress: …" on 1 Dec 2026), so phone and tablet stay in step.
+
+## Typed answers (7.1)
+
+Test mode now has a box to type the answer (no autocorrect). Numbers and short answers are marked automatically (7 × 8 → 56, 342 × 11 → 3762, Ecclesiastes 4:12, millimetres). Longer answers show what you wrote above the real answer, with the key words you used in green and a count ("You used 5 of 7 key words"), and you choose Got it or Missed. "I don't know – show me" counts as missed.
