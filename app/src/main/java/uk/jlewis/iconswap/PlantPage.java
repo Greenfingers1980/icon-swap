@@ -27,9 +27,10 @@ import java.util.List;
 
 /**
  * Screen 5: the plant quiz.
- *   Describe it: you see the botanical name and say what you know, then check the card.
+ *   Describe it: you see the botanical name, type what you know, and get a score against the card.
  *   Spell it: you see the common name and a clue, and type the botanical name.
- *   Name it: you see the description and recall the names.
+ *   Name it: you see the description, type the names, and get a score.
+ *   Describe and Name can still be answered out loud, marking yourself.
  */
 final class PlantPage extends LinearLayout {
     private static final int CREAM = Color.rgb(255, 246, 225);
@@ -43,6 +44,17 @@ final class PlantPage extends LinearLayout {
     private String spellResult;      // null until checked
     private String typed = "";
     private int right, done;          // this sitting
+    private boolean sayIt;            // answering out loud instead of typing
+    private Score scored;             // the typed answer, once marked
+    private String typedA = "", typedB = "";
+
+    /** A marked answer: points, and one line per thing on the card. */
+    private static final class Score {
+        int got, of;
+        final List<CharSequence> lines = new ArrayList<>();
+        List<String> used = new ArrayList<>();
+        boolean pass() { return of > 0 && got * 10 >= of * 6; }
+    }
 
     PlantPage(Context c) {
         super(c);
@@ -59,6 +71,10 @@ final class PlantPage extends LinearLayout {
         shown = false;
         spellResult = null;
         typed = "";
+        sayIt = false;
+        scored = null;
+        typedA = "";
+        typedB = "";
         draw();
     }
 
@@ -138,6 +154,30 @@ final class PlantPage extends LinearLayout {
     private void drawDescribe(LinearLayout card) {
         card.addView(tv("What do you know about\u2026", 14, Deco.text(ctx), SOFT));
         card.addView(botanical(cur.bot, 27), new LayoutParams(-1, -2));
+        if (scored != null) {
+            showScore(card);
+            details(card, true, true, scored.used);
+            card.addView(bigButton("Next plant", v -> next()), btnLp());
+            return;
+        }
+        if (!sayIt) {
+            TextView hint = tv("Type what you know: common name, family, what kind of plant, what it looks like, how you grow it.",
+                    14, Deco.text(ctx), SOFT);
+            hint.setPadding(0, dp(10), 0, 0);
+            card.addView(hint);
+            EditText in = answerBox("What I know\u2026", typedA, false, 4);
+            card.addView(in, boxLp());
+            card.addView(bigButton("Score my answer", v -> {
+                typedA = in.getText().toString().trim();
+                if (typedA.isEmpty()) return;
+                hideKeyboard(in);
+                scored = scoreDescribe(typedA);
+                mark(scored.pass());
+                draw();
+            }), btnLp());
+            card.addView(link("I\u2019ll say it out loud instead", v -> { sayIt = true; draw(); }), new LayoutParams(-1, -2));
+            return;
+        }
         if (!shown) {
             TextView hint = tv("Say it out loud: common name, family, what kind of plant, what it looks like, how you grow it.",
                     14, Deco.text(ctx), SOFT);
@@ -145,7 +185,7 @@ final class PlantPage extends LinearLayout {
             card.addView(hint);
             card.addView(bigButton("Show the card", v -> { shown = true; draw(); }), btnLp());
         } else {
-            details(card, true, true);
+            details(card, true, true, null);
             markRow(card);
         }
     }
@@ -161,6 +201,36 @@ final class PlantPage extends LinearLayout {
             TextView m = tv(meta, 14, Deco.text(ctx), SOFT);
             m.setPadding(0, dp(6), 0, 0);
             card.addView(m);
+        }
+        if (scored != null) {
+            showScore(card);
+            View b = botanical(cur.bot, 26);
+            b.setPadding(0, dp(10), 0, 0);
+            card.addView(b, new LayoutParams(-1, -2));
+            if (!cur.common.isEmpty()) card.addView(tv(cur.common, 18, Deco.text(ctx), Deco.GOLD_LIGHT));
+            card.addView(bigButton("Next plant", v -> next()), btnLp());
+            return;
+        }
+        if (!sayIt) {
+            EditText bot = answerBox("Botanical name (Genus species)", typedA, true, 1);
+            card.addView(bot, boxLp());
+            EditText com = cur.common.isEmpty() ? null : answerBox("Common name", typedB, false, 1);
+            if (com != null) {
+                LayoutParams l = new LayoutParams(-1, -2);
+                l.setMargins(0, dp(10), 0, 0);
+                card.addView(com, l);
+            }
+            card.addView(bigButton("Score my answer", v -> {
+                typedA = bot.getText().toString().trim();
+                typedB = com == null ? "" : com.getText().toString().trim();
+                if (typedA.isEmpty() && typedB.isEmpty()) return;
+                hideKeyboard(bot);
+                scored = scoreName(typedA, typedB);
+                mark(scored.pass());
+                draw();
+            }), btnLp());
+            card.addView(link("I\u2019ll say it out loud instead", v -> { sayIt = true; draw(); }), new LayoutParams(-1, -2));
+            return;
         }
         if (!shown) {
             card.addView(bigButton("Show the names", v -> { shown = true; draw(); }), btnLp());
@@ -241,7 +311,7 @@ final class PlantPage extends LinearLayout {
                 card.addView(correctLabel);
             }
             card.addView(marked(cur.bot, ok || typed.isEmpty() ? null : typed), new LayoutParams(-1, -2));
-            details(card, false, false);
+            details(card, false, false, null);
             card.addView(bigButton("Next plant", v -> next()), btnLp());
         }
     }
@@ -257,15 +327,15 @@ final class PlantPage extends LinearLayout {
     }
 
     /** The rest of the plant's card. */
-    private void details(LinearLayout card, boolean withCommon, boolean full) {
+    private void details(LinearLayout card, boolean withCommon, boolean full, List<String> used) {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(VERTICAL);
         box.setPadding(0, dp(12), 0, 0);
         if (withCommon && !cur.common.isEmpty()) box.addView(line("Common name", cur.common));
         if (!cur.family.isEmpty()) box.addView(line("Family", cur.family));
         if (!cur.type.isEmpty()) box.addView(line("Type", cur.type));
-        if (full || cur.features.length() < 140) { if (!cur.features.isEmpty()) box.addView(line("Looks", cur.features)); }
-        if (full && !cur.care.isEmpty()) box.addView(line("Growing", cur.care));
+        if (full || cur.features.length() < 140) { if (!cur.features.isEmpty()) box.addView(line("Looks", lit(cur.features, used))); }
+        if (full && !cur.care.isEmpty()) box.addView(line("Growing", lit(cur.care, used)));
         if (box.getChildCount() > 0) {
             View rule = new View(ctx);
             rule.setBackgroundColor(Color.argb(90, 212, 175, 95));
@@ -274,7 +344,12 @@ final class PlantPage extends LinearLayout {
         }
     }
 
-    private TextView line(String label, String value) {
+    /** The words he got, picked out in green on the card. */
+    private CharSequence lit(String text, List<String> used) {
+        return used == null || used.isEmpty() ? text : Answer.highlight(text, used, GREEN);
+    }
+
+    private TextView line(String label, CharSequence value) {
         SpannableStringBuilder s = new SpannableStringBuilder();
         s.append(label).append("  ");
         s.setSpan(new ForegroundColorSpan(Deco.GOLD), 0, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -301,6 +376,182 @@ final class PlantPage extends LinearLayout {
         Plants.mark(ctx, Plants.mode(ctx), cur, ok);
         done++;
         if (ok) right++;
+    }
+
+    // ------------------------------------------------------------------ scoring typed answers
+
+    /**
+     * Describe it, out of up to 9:
+     *   common name 1, family 1, type of plant 1,
+     *   what it looks like up to 3 (one per key word used), how you grow it up to 3.
+     * 6 out of 10 or better counts as "known" for the quiz.
+     */
+    private Score scoreDescribe(String typed) {
+        Score s = new Score();
+        String low = Plants.norm(typed);
+        if (!cur.common.isEmpty()) {
+            boolean ok = commonMatch(typed, cur.common);
+            point(s, ok, "Common name", ok ? cur.common : "it\u2019s " + cur.common);
+        }
+        if (!cur.family.isEmpty()) {
+            List<String> fam = new ArrayList<>();
+            fam.add(Plants.norm(cur.family).split(" ")[0]);
+            boolean ok = !Answer.used(fam, low).isEmpty();
+            point(s, ok, "Family", ok ? cur.family : "it\u2019s " + cur.family);
+        }
+        if (!cur.type.isEmpty()) {
+            List<String> tk = Answer.keyWords(cur.type);
+            boolean ok = !tk.isEmpty() && !Answer.used(tk, typed).isEmpty();
+            point(s, ok, "Type of plant", ok ? cur.type : "it\u2019s " + cur.type);
+        }
+        keyPoints(s, "What it looks like", cur.features, typed);
+        keyPoints(s, "How you grow it", cur.care, typed);
+        return s;
+    }
+
+    /** Up to 3 points for the key words of one part of the card. */
+    private void keyPoints(Score s, String label, String text, String typed) {
+        if (text == null || text.isEmpty()) return;
+        List<String> keys = Answer.keyWords(text);
+        if (keys.isEmpty()) return;
+        List<String> got = Answer.used(keys, typed);
+        int of = Math.min(3, keys.size()), pts = Math.min(of, got.size());
+        s.of += of;
+        s.got += pts;
+        s.used.addAll(got);
+        String detail = got.isEmpty() ? "none of the key words yet \u2013 see the card below"
+                : String.join(", ", got.subList(0, Math.min(got.size(), 5)));
+        s.lines.add(tick(pts == of ? 1 : pts > 0 ? 0 : -1, label + "  " + pts + " of " + of, detail));
+    }
+
+    /**
+     * Name it, out of 3 (or 2 with no common name):
+     *   botanical name 2 (1 if one letter out, or just the genus right), common name 1.
+     */
+    private Score scoreName(String bot, String common) {
+        Score s = new Score();
+        String base = cur.bot.replaceAll("\\s*['\u2018\u2019].*$", "").trim();   // without the cultivar
+        String nb = Plants.norm(bot).replace(" ", ""), full = Plants.norm(cur.bot).replace(" ", ""), core = Plants.norm(base).replace(" ", "");
+        String genus = Plants.norm(base).split(" ")[0];
+        int pts;
+        String note;
+        if (!bot.isEmpty() && (nb.equals(full) || nb.equals(core))) { pts = 2; note = "spot on"; }
+        else if (!bot.isEmpty() && (Plants.distance(nb, core) <= 1 || Plants.distance(nb, full) <= 1)) { pts = 1; note = "one letter out \u2013 " + base; }
+        else if (!bot.isEmpty() && Plants.norm(bot).split(" ")[0].equals(genus)) { pts = 1; note = "right genus \u2013 it\u2019s " + base; }
+        else { pts = 0; note = "it\u2019s " + base; }
+        s.of += 2;
+        s.got += pts;
+        s.lines.add(tick(pts == 2 ? 1 : pts == 1 ? 0 : -1, "Botanical name  " + pts + " of 2", note));
+        if (!cur.common.isEmpty()) {
+            boolean ok = !common.isEmpty() && commonMatch(common, cur.common);
+            point(s, ok, "Common name", ok ? cur.common : "it\u2019s " + cur.common);
+        }
+        // the botanical name is what's being learned: known means getting it (near enough)
+        if (pts == 0) s.got = Math.min(s.got, (s.of * 6 - 1) / 10);
+        return s;
+    }
+
+    /** A common name matches if it's there, allowing a slip or two (any of several names will do). */
+    private static boolean commonMatch(String typed, String common) {
+        String t = Plants.norm(typed);
+        for (String c : common.split("[,;/]|\\bor\\b")) {
+            String n = Plants.norm(c.replaceAll("\\(.*?\\)", ""));
+            if (n.length() < 3) continue;
+            if (t.contains(n) || n.replace(" ", "").equals(t.replace(" ", ""))) return true;
+            int slack = n.length() >= 10 ? 2 : n.length() >= 6 ? 1 : 0;
+            if (Plants.distance(t, n) <= slack) return true;
+            // somewhere inside a longer description
+            String[] w = t.split(" ");
+            int k = n.split(" ").length;
+            for (int i = 0; i + k <= w.length; i++) {
+                String chunk = String.join(" ", java.util.Arrays.copyOfRange(w, i, i + k));
+                if (Plants.distance(chunk, n) <= slack) return true;
+            }
+        }
+        return false;
+    }
+
+    private void point(Score s, boolean ok, String label, String detail) {
+        s.of++;
+        if (ok) s.got++;
+        s.lines.add(tick(ok ? 1 : -1, label, detail));
+    }
+
+    /** One result line: green tick, amber half, or soft cross. */
+    private CharSequence tick(int state, String label, String detail) {
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        String mark = state > 0 ? "\u2713  " : state == 0 ? "\u00bd  " : "\u2717  ";
+        b.append(mark);
+        b.setSpan(new ForegroundColorSpan(state > 0 ? GREEN : state == 0 ? AMBER : Color.rgb(225, 130, 110)), 0, mark.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int st = b.length();
+        b.append(label);
+        b.setSpan(new ForegroundColorSpan(Deco.GOLD), st, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.append("  ").append(detail);
+        return b;
+    }
+
+    private void showScore(LinearLayout card) {
+        int pct = scored.of == 0 ? 0 : Math.round(scored.got * 100f / scored.of);
+        TextView big = tv(scored.got + " out of " + scored.of, 30, Deco.display(ctx), scored.pass() ? GREEN : AMBER);
+        big.setPadding(0, dp(12), 0, 0);
+        card.addView(big);
+        String word = pct >= 90 ? "Excellent." : pct >= 60 ? "Good \u2013 that counts as known." : pct >= 30 ? "Getting there. Read the card and it\u2019ll come back sooner." : "Not yet \u2013 read the card, it\u2019ll come round again soon.";
+        card.addView(tv(pct + "%  \u00b7  " + word, 15, Deco.text(ctx), SOFT));
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(VERTICAL);
+        box.setPadding(0, dp(10), 0, dp(4));
+        for (CharSequence l : scored.lines) {
+            TextView t = tv("", 16, Deco.text(ctx), CREAM);
+            t.setText(l);
+            t.setPadding(0, dp(3), 0, dp(3));
+            box.addView(t);
+        }
+        card.addView(box);
+        if (!typedA.isEmpty() && Plants.DESCRIBE.equals(Plants.mode(ctx))) {
+            TextView you = tv("", 14, Deco.text(ctx), SOFT);
+            you.setText(new SpannableStringBuilder("You wrote: ").append(Answer.highlight(typedA, scored.used, GREEN)));
+            you.setPadding(0, dp(4), 0, dp(4));
+            card.addView(you);
+        }
+    }
+
+    private EditText answerBox(String hint, String text, boolean spellingTest, int lines) {
+        EditText in = new EditText(ctx);
+        in.setHint(hint);
+        in.setText(text);
+        in.setTextSize(spellingTest ? 20 : 17);
+        in.setTypeface(spellingTest ? Typeface.create(Deco.text(ctx), Typeface.ITALIC) : Deco.text(ctx));
+        in.setTextColor(CREAM);
+        in.setHintTextColor(Color.argb(110, 243, 221, 164));
+        in.setSingleLine(false);
+        in.setMinLines(lines);
+        in.setMaxLines(Math.max(3, lines + 4));
+        in.setHorizontallyScrolling(false);
+        in.setGravity(Gravity.TOP | Gravity.START);
+        if (spellingTest) {
+            // no suggestions or autocorrect, so it really tests the name
+            in.setRawInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        } else {
+            in.setRawInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        }
+        in.setBackground(Ui.box(ctx, Color.argb(120, 0, 0, 0), Color.argb(150, 212, 175, 95), 12));
+        in.setPadding(dp(14), dp(10), dp(14), dp(10));
+        return in;
+    }
+
+    private LayoutParams boxLp() {
+        LayoutParams l = new LayoutParams(-1, -2);
+        l.setMargins(0, dp(12), 0, 0);
+        return l;
+    }
+
+    private View link(String label, OnClickListener l) {
+        TextView t = tv(label, 14, Deco.text(ctx), SOFT);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(14), 0, dp(4));
+        t.setMinHeight(dp(44));
+        t.setOnClickListener(l);
+        return t;
     }
 
     // ------------------------------------------------------------------ adding and choosing plants

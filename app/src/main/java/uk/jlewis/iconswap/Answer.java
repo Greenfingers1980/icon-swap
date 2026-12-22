@@ -27,6 +27,10 @@ final class Answer {
             "e.g", "for", "are", "not", "can", "its", "it's", "one", "two", "all", "any", "but", "how", "why", "who", "out",
             "example", "means", "mean", "called", "shown", "show"));
 
+    /** Short words that still matter (colours, sun and soil, short plant names). */
+    private static final Set<String> SHORT_OK = new HashSet<>(Arrays.asList(
+            "red", "tan", "sun", "dry", "wet", "oak", "yew", "ash", "fig", "pea", "bee", "ivy", "pot", "lip", "cut"));
+
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\d][\\p{L}\\d'\u2019-]*");
     private static final Pattern NUM = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
 
@@ -42,7 +46,7 @@ final class Answer {
         while (m.find() && out.size() < 15) {
             String w = m.group().replaceAll("['\u2019]s$", "");
             boolean number = w.matches("[\\d,.]+");
-            if ((number ? w.replace(",", "").length() >= 2 : w.length() >= 4) && !STOP.contains(w)) out.add(w);
+            if ((number ? w.replace(",", "").length() >= 2 : w.length() >= 4 || SHORT_OK.contains(w)) && !STOP.contains(w)) out.add(w);
         }
         return new ArrayList<>(out);
     }
