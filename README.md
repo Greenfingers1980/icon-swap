@@ -236,3 +236,7 @@ After Meetings there is one screen per subject: RHS, BHI, English, Maths, Busine
 ## Typed answers (7.1)
 
 Test mode now has a box to type the answer (no autocorrect). Numbers and short answers are marked automatically (7 × 8 → 56, 342 × 11 → 3762, Ecclesiastes 4:12, millimetres). Longer answers show what you wrote above the real answer, with the key words you used in green and a count ("You used 5 of 7 key words"), and you choose Got it or Missed. "I don't know – show me" counts as missed.
+
+## RHS course text (7.3)
+
+Under the RHS cards: the RHS Level 2 Course Text, with a list of chapters (tap one to open it there) and "Carry on where I stopped". The reader has Contents (jump to any chapter or section), A− / A+ and the four diagrams from the doc. The text is built in (`assets/coursetext/rhs.md`); share a newer Markdown export of the doc to "Add to my study cards" to replace it.

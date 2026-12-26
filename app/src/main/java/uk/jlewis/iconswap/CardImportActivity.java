@@ -72,7 +72,10 @@ public class CardImportActivity extends Activity {
         int skipped = 0;
         if (text != null) {
             String id = Cards.importText(this, text);
-            if (id != null) done.add(Cards.shortName(id)); else skipped++;
+            String ct = id == null ? CourseText.importText(this, text) : null;
+            if (id != null) done.add(Cards.shortName(id));
+            else if (ct != null) done.add(Cards.shortName(ct) + " course text");
+            else skipped++;
         }
         for (Uri u : uris) {
             try (InputStream in = getContentResolver().openInputStream(u)) {
@@ -81,7 +84,10 @@ public class CardImportActivity extends Activity {
                 String l;
                 while ((l = r.readLine()) != null) sb.append(l).append('\n');
                 String id = Cards.importText(this, sb.toString());
-                if (id != null) done.add(Cards.shortName(id)); else skipped++;
+                String ct = id == null ? CourseText.importText(this, sb.toString()) : null;
+                if (id != null) done.add(Cards.shortName(id));
+                else if (ct != null) done.add(Cards.shortName(ct) + " course text");
+                else skipped++;
             } catch (Exception e) { skipped++; }
         }
         String msg;

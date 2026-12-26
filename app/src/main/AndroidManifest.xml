@@ -288,5 +288,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".CourseTextActivity"
+            android:label="Course text"
+            android:exported="false"
+            android:theme="@style/ReaderTheme" />
+
     </application>
 </manifest>

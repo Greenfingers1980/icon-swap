@@ -154,6 +154,8 @@ final class SubjectPage extends LinearLayout {
         if ("rhs".equals(id)) row.addView(small("Spell plant names", v -> { mode = "plants"; draw(); }), weight());
         if (row.getChildCount() > 0) addView(row, lp(12));
 
+        if (CourseText.has(ctx, id)) courseText();
+
         TextView replace = tv("Replace this subject\u2019s card file", 13, Deco.text(ctx), Color.argb(170, 243, 221, 164));
         replace.setGravity(Gravity.CENTER);
         replace.setPadding(0, dp(16), 0, dp(4));
@@ -449,6 +451,43 @@ final class SubjectPage extends LinearLayout {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    /** The course text underneath: carry on reading, or jump straight to a chapter. */
+    private void courseText() {
+        String md = CourseText.load(ctx, id);
+        if (md == null) return;
+        List<CourseText.Heading> heads = CourseText.headings(md);
+        TextView h = tv("Course text", 22, Deco.display(ctx), Deco.GOLD);
+        h.setPadding(dp(4), dp(26), 0, dp(6));
+        shade(h);
+        addView(h, new LayoutParams(-1, -2));
+        LinearLayout k = card();
+        int y = ctx.getSharedPreferences("coursetext", Context.MODE_PRIVATE).getInt("y:" + id, 0);
+        k.addView(chapterRow(y > 0 ? "Carry on where I stopped" : "Start reading", -1, true));
+        for (CourseText.Heading hd : heads) {
+            if (hd.level == 1 && hd.index == 0) continue;   // the document title
+            if (hd.level == 1) {
+                TextView u = tv(hd.text, 13, Deco.text(ctx), Deco.GOLD);
+                u.setLetterSpacing(0.05f);
+                u.setPadding(0, dp(14), 0, dp(2));
+                k.addView(u);
+            } else if (hd.level == 2) {
+                k.addView(chapterRow(hd.text, hd.index, false));
+            }
+        }
+        TextView tip = tv("Inside, tap Contents to jump to any section.", 12, Deco.text(ctx), SOFT);
+        tip.setPadding(0, dp(10), 0, 0);
+        k.addView(tip);
+        addView(k, lp(0));
+    }
+
+    private View chapterRow(String text, int heading, boolean main) {
+        TextView t = tv(text + "  \u203a", main ? 17 : 16, Deco.text(ctx), main ? Deco.GOLD_LIGHT : CREAM);
+        t.setPadding(0, dp(9), 0, dp(9));
+        t.setOnClickListener(v -> ctx.startActivity(new Intent(ctx, CourseTextActivity.class)
+                .putExtra("subject", id).putExtra("heading", heading)));
+        return t;
     }
 
     /** The Lessons subject a screen's "Start lesson" button starts, if it has one. */
