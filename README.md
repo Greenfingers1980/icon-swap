@@ -240,3 +240,7 @@ Test mode now has a box to type the answer (no autocorrect). Numbers and short a
 ## RHS course text (7.3)
 
 Under the RHS cards: the RHS Level 2 Course Text, with a list of chapters (tap one to open it there) and "Carry on where I stopped". The reader has Contents (jump to any chapter or section), A− / A+ and the four diagrams from the doc. The text is built in (`assets/coursetext/rhs.md`); share a newer Markdown export of the doc to "Add to my study cards" to replace it.
+
+## Real photos in the course text (7.4)
+
+Under three of the RHS diagrams there is now a real photograph from Wikimedia Commons, loaded when the phone is online and hidden when offline: a leaf section under the microscope (Jon Houseman), a female courgette flower cut in half (Pollinator) and a tomato leaf stoma by electron microscope (Louisa Howard, public domain). Each caption credits the photographer and links to the file's licence page. In the Markdown they are written `!photo[caption | credit | Commons file name]`.

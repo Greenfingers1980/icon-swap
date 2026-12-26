@@ -303,6 +303,8 @@ A leaf cut across, from top to bottom:
 
 ![leaf cut across · simplified, not to scale](diagram_2.png)
 
+!photo[A real leaf cut across, under the microscope. A lower epidermis, B lower palisade, C upper epidermis, D upper palisade, E spongy mesophyll, F vein. | Jon Houseman | Dicot leaf L.jpg]
+
 The small dots are chloroplasts. They are packed most densely in the palisade cells, just under the upper surface where the light is strongest.
 
 ### Internal structure and horticultural practice
@@ -349,6 +351,8 @@ Working from the outside in:
 | Receptacle |  | the top of the flower stalk that the parts sit on |
 
 ![half-flower · male parts left, female parts right](diagram_3.png)
+
+!photo[A real flower cut in half: a female courgette flower, showing the ovary below the petals. | Pollinator | Femalesquash3747.JPG]
 
 The dashed line shows fertilisation beginning: after pollination, the pollen tube grows down the style to reach an ovule.
 
@@ -512,6 +516,8 @@ Water enters through the roots, rises in the xylem and leaves as vapour through 
 6. **Out through the stomata** as water vapour. This loss is **transpiration**, and it creates the pull that draws the whole column upwards.
 
 ![the transpiration stream · read from the bottom up](diagram_4.png)
+
+!photo[A real stoma on a tomato leaf, seen with an electron microscope: two guard cells around the pore. | Louisa Howard, Dartmouth Electron Microscope Facility (public domain) | Tomato leaf stomate 1-color.jpg]
 
 Read the diagram from the bottom up, the way the water travels. Evaporation at the top (step 6) is what pulls the whole column upwards.
 

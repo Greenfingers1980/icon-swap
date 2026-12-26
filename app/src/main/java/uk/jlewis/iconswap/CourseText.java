@@ -89,6 +89,7 @@ final class CourseText {
                 .append("table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.9em}td,th{border:1px solid #3a3240;padding:6px 8px;vertical-align:top;text-align:left}th{background:#1E1A22;color:#D4AF5F}")
                 .append("blockquote{border-left:3px solid #D4AF5F;margin:.8em 0;padding:.2em 0 .2em 14px;color:#cfc6b8}")
                 .append("figure{margin:1em 0;text-align:center}img{max-width:100%;border-radius:10px}figcaption{color:#A79F95;font-size:.82em;margin-top:.3em}")
+                .append("figure.photo img{border:1px solid #3a3240}figure.photo a{color:#8f8576;font-size:.9em;text-decoration:none}")
                 .append(".wrap{overflow-x:auto}")
                 .append("</style></head><body>");
         String[] lines = md.replace("\r", "").split("\n");
@@ -105,7 +106,7 @@ final class CourseText {
             boolean isLi = l.matches("^[-*]\\s+.*") || l.matches("^\\d+\\.\\s+.*");
             boolean contLi = list != null && !l.isEmpty() && raw.startsWith("   ") && !isLi;
             if (list != null && !isLi && !contLi) { b.append(inLi ? "</li>" : "").append("</").append(list).append(">"); list = null; inLi = false; }
-            if (l.isEmpty() || l.startsWith("#") || isTable || isLi || l.startsWith("![") || l.startsWith(">")) {
+            if (l.isEmpty() || l.startsWith("#") || isTable || isLi || l.startsWith("![") || l.startsWith("!photo[") || l.startsWith(">")) {
                 if (para.length() > 0) { b.append("<p>").append(inline(para.toString())).append("</p>"); para.setLength(0); }
             }
             if (i == lines.length || l.isEmpty()) continue;
@@ -113,6 +114,19 @@ final class CourseText {
             if (h.find()) {
                 int lv = h.group(1).length();
                 b.append("<h").append(lv).append(" id='h").append(heading++).append("'>").append(inline(h.group(2))).append("</h").append(lv).append(">");
+                continue;
+            }
+            Matcher ph = Pattern.compile("^!photo\\[(.+?)\\|(.+?)\\|(.+?)\\]$").matcher(l);
+            if (ph.find()) {
+                // a real photograph from Wikimedia Commons, loaded when online, with its credit and licence link
+                String file = ph.group(3).trim();
+                String enc;
+                try { enc = java.net.URLEncoder.encode(file.replace(' ', '_'), "UTF-8").replace("+", "%20"); } catch (Exception e) { enc = file; }
+                b.append("<figure class=photo><img loading=lazy src='https://commons.wikimedia.org/wiki/Special:FilePath/").append(enc)
+                        .append("?width=900' alt='").append(esc(ph.group(1).trim())).append("' onerror=\"this.parentNode.style.display='none'\">")
+                        .append("<figcaption>").append(inline(ph.group(1).trim()))
+                        .append("<br><a href='https://commons.wikimedia.org/wiki/File:").append(enc).append("'>Photo: ")
+                        .append(esc(ph.group(2).trim())).append(" \u00b7 Wikimedia Commons (tap for licence)</a></figcaption></figure>");
                 continue;
             }
             Matcher img = Pattern.compile("^!\\[([^\\]]*)\\]\\(([^)]+)\\)").matcher(l);
