@@ -58,7 +58,7 @@ or **Done** to clear it. It fades by itself after 45 minutes.
 
 ### Study and Meetings screens (5.2)
 
-With the ADHD home on, home is just the clock and date (5.4). Swipe once for your six anchors and the **I want to…** bar, twice for **Study**, three times for **Meetings**; your app pages follow after. Home always brings you back to the clock.
+With the ADHD home on, home is just the clock and date (5.4). Swipe once for **Electric** (7.5), twice for your six anchors and the **I want to…** bar, three times for **Study**, four times for **Meetings**; your app pages follow after. Home always brings you back to the clock.
 
 **Study** has a button for each subject: Personal Bible study, Ministry drill, Meeting preparation, BHI,
 RHS Level 2, Maths, English, Conversation role-play and Business lesson. Each button starts that subject's
@@ -85,6 +85,20 @@ Google Calendar, which both already sync. Starting a lesson adds a 30-minute "St
 Prepared adds an all-day "Prepared: …" entry. The first time, the app asks for calendar access and which
 Google account to use — pick the same account on both devices. Change it later: press and hold an empty
 space → **Study sync (phone and tablet)**.
+
+### Electric (7.5)
+
+The screen after the clock shows the house's electric, from the files the Home Watch tablet copies to Google Drive
+once an hour: the house now, always-on, today's cost and the last 7 days. It says how old the figures are and turns red
+when they are more than 2 hours old. **House on its own**: set the day you leave, and it averages the whole days you're
+away, next to the quietest 5 days before.
+
+Tap **Connect** once and pick `status.txt` and `days.csv` in Android's file picker. The app can then read just those two
+files; there is no Google sign-in and nothing about your home is kept in this code.
+
+**Smart things** on the same screen holds other apps' own widgets, such as Tapo's on/off button. Tap **Add**, choose the
+button and then the plug. Tapo does the switching with its own sign-in; this app never sees a password. **Change** makes
+a button taller, shorter, half or full width, or removes it.
 
 ### Calm notifications, Focus mode and Privacy check (6.0)
 

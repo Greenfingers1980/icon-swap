@@ -53,8 +53,9 @@ public class HomeActivity extends Activity {
 
     private static final int EDIT = 11;
     private static final int COLS = 4;
-    /** With the ADHD home on: 1 = clock only, 2 = six anchors, 3 = Study, 4 = Meetings, then the app pages. */
-    private static final int EXTRA_PAGES = 3 + Cards.IDS.length;   // anchors, Study, Meetings, then one per study subject
+    /** With the ADHD home on: 0 = clock only, 1 = Electric, 2 = six anchors, 3 = Study, 4 = Meetings, then subjects and the app pages. */
+    private static final int ANCHORS_PAGE = 2, MEETINGS_PAGE = 4;
+    private static final int EXTRA_PAGES = 4 + Cards.IDS.length;   // Electric, anchors, Study, Meetings, then one per study subject
 
     private FrameLayout root;
     private Pager pager;
@@ -81,6 +82,7 @@ public class HomeActivity extends Activity {
         DragInfo(String item, String from, View source) { this.item = item; this.from = from; this.source = source; }
     }
     private DragInfo dragging;
+    private android.appwidget.AppWidgetHost widgets;   // other apps' on/off buttons on the Electric screen
     private float overlayDragX = Float.NaN, overlayDragY;
 
     private final BroadcastReceiver pkgChanged = new BroadcastReceiver() {
@@ -108,6 +110,8 @@ public class HomeActivity extends Activity {
                 return false;
             }
         });
+
+        widgets = SmartThings.newHost(this);
 
         root = new FrameLayout(this);
         root.addView(buildHome());
@@ -143,6 +147,9 @@ public class HomeActivity extends Activity {
     }
 
     @Override protected void onDestroy() { super.onDestroy(); try { unregisterReceiver(pkgChanged); } catch (Exception ignored) {} }
+
+    @Override protected void onStart() { super.onStart(); try { widgets.startListening(); } catch (Exception ignored) {} }
+    @Override protected void onStop() { super.onStop(); try { widgets.stopListening(); } catch (Exception ignored) {} }
 
     @Override protected void onResume() {
         super.onResume();
@@ -306,7 +313,8 @@ public class HomeActivity extends Activity {
                     home.setOnLongClickListener(v -> { settings(); return true; });
                     home.addView(buildTop(true), new LinearLayout.LayoutParams(-1, -2));
                     pageViews.add(home);
-                    // page 2: the six anchors (the "I want to…" bar sits under them)
+                    pageViews.add(pageScroll(new ElectricPage(this, new SmartThings(this, widgets))));   // the house's electric, from Home Watch
+                    // then the six anchors (the "I want to…" bar sits under them)
                     LinearLayout apps = new LinearLayout(this);
                     apps.setOrientation(LinearLayout.VERTICAL);
                     apps.setGravity(Gravity.CENTER);
@@ -408,7 +416,7 @@ public class HomeActivity extends Activity {
         dock.setVisibility(vis);
         handle.setVisibility(vis);
         dots.setVisibility(vis);
-        boolean want = on && cur == 1;
+        boolean want = on && cur == ANCHORS_PAGE;
         if (want != handleIsWant) styleHandle(want);
     }
 
@@ -439,7 +447,7 @@ public class HomeActivity extends Activity {
     }
 
     /** With the ADHD home on, the strip above the bottom row is the "I want to…" bar (always on screen). */
-    private void styleHandle() { styleHandle(Anchors.isOn(this) && pager != null && pager.current == 1); }
+    private void styleHandle() { styleHandle(Anchors.isOn(this) && pager != null && pager.current == ANCHORS_PAGE); }
 
     private void styleHandle(boolean want) {
         if (handle == null) return;
@@ -663,7 +671,7 @@ public class HomeActivity extends Activity {
                 m.addView(tv("Meeting preparation", 19, Deco.text(this), CREAM));
                 LocalDateTimeHolder nx = nextMeeting();
                 m.addView(tv(nx.label + " in " + Meetings.countdown(nx.at) + "  \u203a", 14, Deco.text(this), Deco.GOLD_LIGHT));
-                m.setOnClickListener(v -> pager.go(3, true));
+                m.setOnClickListener(v -> pager.go(MEETINGS_PAGE, true));
                 addCard(col, m);
             }
             boolean ready = true;
@@ -1944,7 +1952,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == EDIT) refresh();
+        if (req == EDIT || SmartThings.result(this, widgets, req, res)) refresh();
     }
 
     // ------------------------------------------------------------------ app list

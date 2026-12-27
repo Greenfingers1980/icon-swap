@@ -288,6 +288,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Electric screen: opens Android's file picker once, for Home Watch's two files in Drive -->
+        <activity
+            android:name=".ElectricPickActivity"
+            android:label="Connect to Home Watch"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".CourseTextActivity"
             android:label="Course text"
