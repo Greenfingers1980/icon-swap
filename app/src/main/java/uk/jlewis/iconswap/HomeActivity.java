@@ -53,9 +53,11 @@ public class HomeActivity extends Activity {
 
     private static final int EDIT = 11;
     private static final int COLS = 4;
-    /** With the ADHD home on: 0 = clock only, 1 = Electric, 2 = six anchors, 3 = Study, 4 = Meetings, then subjects and the app pages. */
-    private static final int ANCHORS_PAGE = 2, MEETINGS_PAGE = 4;
-    private static final int EXTRA_PAGES = 4 + Cards.IDS.length;   // Electric, anchors, Study, Meetings, then one per study subject
+    /** With the ADHD home on: 0 = clock only, 1 = Electric, 2 = six anchors, 3 = Study, 4 = Meetings, 5 = Lessons (all subjects), then the app pages. */
+    private static final int ANCHORS_PAGE = 2, MEETINGS_PAGE = 4, LESSONS_PAGE = 5;
+    private static final int EXTRA_PAGES = 5;   // Electric, anchors, Study, Meetings, Lessons
+    private LessonsPage lessons;    // kept between refreshes, so his place (and a half-typed answer) isn't lost
+    private View lessonsView;
 
     private FrameLayout root;
     private Pager pager;
@@ -176,10 +178,15 @@ public class HomeActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (drawer.getVisibility() == View.VISIBLE || folderOverlay.getVisibility() == View.VISIBLE) { closeDrawer(); closeFolder(); }
-        else pager.go(0, true);
+        else { if (lessons != null) lessons.reset(); pager.go(0, true); }
     }
 
-    @Override public void onBackPressed() { closeDrawer(); closeFolder(); }
+    @Override public void onBackPressed() {
+        boolean over = drawer.getVisibility() == View.VISIBLE || folderOverlay.getVisibility() == View.VISIBLE;
+        closeDrawer();
+        closeFolder();
+        if (!over && lessons != null && Anchors.isOn(this) && pager.current == LESSONS_PAGE) lessons.back();
+    }
 
     // ------------------------------------------------------------------ layout
 
@@ -326,8 +333,13 @@ public class HomeActivity extends Activity {
                     pageViews.add(fs);
                     pageViews.add(buildLessonsPage());    // screen 2: study lessons
                     pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
-                    for (String sid : Cards.IDS)   // one screen per subject: RHS (with the plant quiz), BHI, English, …
-                        pageViews.add(pageScroll(new SubjectPage(this, sid, this::startLessonById)));
+                    if (lessons == null) {                // screen 4: every subject behind one set of buttons
+                        lessons = new LessonsPage(this, this::openMyLesson);
+                        lessonsView = pageScroll(lessons);
+                    } else {
+                        lessons.freshen();
+                    }
+                    pageViews.add(lessonsView);
                     continue;   // no grid on the first page: just the six anchors
                 }
                 first.addView(buildTop());
@@ -715,11 +727,20 @@ public class HomeActivity extends Activity {
         catch (Exception e) { Toast.makeText(this, "Couldn't open that link.", Toast.LENGTH_SHORT).show(); }
     }
 
-    /** Opens Claude with the request typed in; he taps send and Claude starts the lesson task. */
-    private void startLessonById(String lessonId) {
-        for (Lessons.Subject s : Lessons.SUBJECTS) if (s.id.equals(lessonId)) { startLesson(s); return; }
+    /** Opens the My lessons page. A subject's own button also counts as that subject's lesson for today, as Start does. */
+    private void openMyLesson(String subjectId) {
+        MyLessons.open(this, subjectId, () -> {
+            for (Lessons.Subject s : Lessons.SUBJECTS) {
+                if (!s.id.equals(subjectId)) continue;
+                setUpSync(false);
+                if (Focus.auto(this)) Focus.start(this, s.name, Focus.length(this));
+                if (Lessons.lastDay(this, s) != java.time.LocalDate.now().toEpochDay()) Lessons.markStarted(this, s);   // once a day is enough
+                refresh();
+            }
+        });
     }
 
+    /** Opens Claude with the request typed in; he taps send and Claude starts the lesson task. */
     private void startLesson(Lessons.Subject s) {
         setUpSync(false);
         if (Focus.auto(this)) Focus.start(this, s.name, Focus.length(this));
@@ -2098,7 +2119,8 @@ public class HomeActivity extends Activity {
                 "Privacy check",
                 refinedAnchors() ? "Six apps: refined icons (switch to coloured shapes)" : "Six apps: coloured shapes (switch to refined icons)",
                 hp.getBoolean("anchors_glass", true) ? "Six apps: see-through glass on (turn off)" : "Six apps: see-through glass off (turn on)",
-                "Bible reading: clear all ticks"};
+                "Bible reading: clear all ticks",
+                MyLessons.inClaudeApp(this) ? "My lessons: opens in the Claude app (switch to over the home screen)" : "My lessons: opens over the home screen (switch to the Claude app)"};
         new AlertDialog.Builder(this)
                 .setCustomTitle(logoTitle())
                 .setItems(items, (d, which) -> {
@@ -2155,6 +2177,7 @@ public class HomeActivity extends Activity {
                                     .setNegativeButton("Keep them", null)
                                     .show();
                             break;
+                        case 23: MyLessons.setInClaudeApp(this, !MyLessons.inClaudeApp(this)); break;
                     }
                 })
                 .show();

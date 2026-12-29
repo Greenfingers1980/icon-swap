@@ -58,7 +58,7 @@ or **Done** to clear it. It fades by itself after 45 minutes.
 
 ### Study and Meetings screens (5.2)
 
-With the ADHD home on, home is just the clock and date (5.4). Swipe once for **Electric** (7.5), twice for your six anchors and the **I want to…** bar, three times for **Study**, four times for **Meetings**; your app pages follow after. Home always brings you back to the clock.
+With the ADHD home on, home is just the clock and date (5.4). Swipe once for **Electric** (7.5), twice for your six anchors and the **I want to…** bar, three times for **Study**, four times for **Meetings**, five times for **Lessons** (7.6); your app pages follow after. Home always brings you back to the clock.
 
 **Study** has a button for each subject: Personal Bible study, Ministry drill, Meeting preparation, BHI,
 RHS Level 2, Maths, English, Conversation role-play and Business lesson. Each button starts that subject's
@@ -258,3 +258,12 @@ Under the RHS cards: the RHS Level 2 Course Text, with a list of chapters (tap o
 ## Real photos in the course text (7.4)
 
 Under three of the RHS diagrams there is now a real photograph from Wikimedia Commons, loaded when the phone is online and hidden when offline: a leaf section under the microscope (Jon Houseman), a female courgette flower cut in half (Pollinator) and a tomato leaf stoma by electron microscope (Louisa Howard, public domain). Each caption credits the photographer and links to the file's licence page. In the Markdown they are written `!photo[caption | credit | Commons file name]`.
+
+## One Lessons screen (7.6)
+
+The eight subject screens are now one **Lessons** screen after Meetings, with a button per subject, each with its own colour and picture. Tap one for its weak points, Test myself, cards, plants and course text, exactly as before; "All lessons" or Back returns to the buttons. A half-finished test is kept if the screen refreshes.
+
+- **My lessons** (gold button) and **Open my lesson** (on RHS, BHI, English, Maths, Business and Technical drawing) open the My lessons page, where Claude teaches, sets questions with answer boxes and marks them. It opens over the home screen in the browser's slim panel (a custom tab), signed in to Claude there, with no API key; the app never sees the password.
+- If the panel doesn't suit a device, home settings can switch it to the Claude app.
+- Opening a subject's lesson counts towards its pace and starts Focus mode, as Start on the Study screen does, using the same calendar entry (at most one a day from this button).
+- Results marked on the My lessons page are kept there and are separate from the card scores in the app.

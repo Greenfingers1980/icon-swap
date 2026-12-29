@@ -25,13 +25,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One home screen per study subject: where I am, weak points first, one big "Test myself"
+ * A study subject's screen, opened from the Lessons screen: where I am, weak points first, one big "Test myself"
  * button, and Read mode underneath. Handwriting adds the next Palmer lesson; Spiritual adds
  * today's paragraphs and has no scores. RHS keeps the plant spelling quiz.
  */
 final class SubjectPage extends LinearLayout {
-    interface Starter { void start(String lessonId); }
-
     private static final int CREAM = Color.rgb(255, 246, 225);
     private static final int SOFT = Color.argb(200, 243, 221, 164);
     private static final int AMBER = Color.rgb(240, 180, 90);
@@ -41,7 +39,8 @@ final class SubjectPage extends LinearLayout {
 
     private final Context ctx;
     private final String id;
-    private final Starter starter;
+    private final LessonsPage.Opener opener;
+    private final Runnable close;
     private String mode = "home";           // home, read, test, done, plants
     private List<Cards.Card> round = new ArrayList<>();
     private int pos, right;
@@ -51,17 +50,31 @@ final class SubjectPage extends LinearLayout {
     private final List<String> missed = new ArrayList<>();
     private int seen = -1;
 
-    SubjectPage(Context c, String subjectId, Starter starter) {
+    SubjectPage(Context c, String subjectId, LessonsPage.Opener opener, Runnable close) {
         super(c);
         ctx = c;
         id = subjectId;
-        this.starter = starter;
+        this.opener = opener;
+        this.close = close;
         setOrientation(VERTICAL);
         setPadding(dp(18), dp(20), dp(18), dp(28));
         draw();
     }
 
     private int dp(int v) { return Ui.dp(ctx, v); }
+    boolean testing() { return "test".equals(mode); }
+
+    /** Figures may have changed (another day, another device). Leaves reading and tests alone. */
+    void freshen() { if ("home".equals(mode)) draw(); }
+
+    /** From cards, a test or the plants back to the subject's first view. False if already there. */
+    boolean stepBack() {
+        if ("home".equals(mode)) return false;
+        mode = "home";
+        draw();
+        return true;
+    }
+
     private boolean spiritual() { return "spiritual".equals(id); }
 
     @Override
@@ -82,6 +95,15 @@ final class SubjectPage extends LinearLayout {
         if ("plants".equals(mode)) { drawPlants(); return; }
         Cards.Deck d = Cards.deck(ctx, id);
         List<Cards.Card> all = d.all();
+
+        if ("home".equals(mode)) {
+            TextView b = tv("\u2039  All lessons", 16, Deco.text(ctx), Deco.GOLD_LIGHT);
+            b.setMinHeight(dp(44));
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            shade(b);
+            b.setOnClickListener(v -> close.run());
+            addView(b, new LayoutParams(-2, -2));
+        }
 
         // header
         TextView title = tv(Cards.shortName(id), 32, Deco.display(ctx), Deco.GOLD);
@@ -116,6 +138,12 @@ final class SubjectPage extends LinearLayout {
         if (spiritual()) spiritualToday(all);
         if ("handwriting".equals(id)) palmer();
 
+        boolean taught = MyLessons.tab(id) != null;
+        if (taught) {
+            addView(bigButton("Open my lesson", v -> opener.lesson(id)), lp(0));
+            addView(new View(ctx), new LayoutParams(1, dp(14)));
+        }
+
         if (all.isEmpty()) {
             LinearLayout c = card();
             c.addView(tv("No cards yet", 20, Deco.text(ctx), CREAM));
@@ -142,15 +170,21 @@ final class SubjectPage extends LinearLayout {
                 }
                 addView(w, lp(0));
             }
-            addView(bigButton(spiritual() ? "Go through the cards" : "Test myself", v -> startTest(all)), lp(14));
+            // one gold button a screen: the lesson, where there is one
+            if (taught) {
+                TextView t = (TextView) small("Test myself", v -> startTest(all));
+                t.setTextSize(18);
+                t.setMinHeight(dp(56));
+                addView(t, lp(14));
+            } else {
+                addView(bigButton(spiritual() ? "Go through the cards" : "Test myself", v -> startTest(all)), lp(14));
+            }
         }
 
         // quieter options
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(HORIZONTAL);
         if (!all.isEmpty()) row.addView(small("Read all cards", v -> { mode = "read"; draw(); }), weight());
-        String lesson = lessonFor(id);
-        if (lesson != null && starter != null) row.addView(small("Start lesson", v -> starter.start(lesson)), weight());
         if ("rhs".equals(id)) row.addView(small("Spell plant names", v -> { mode = "plants"; draw(); }), weight());
         if (row.getChildCount() > 0) addView(row, lp(12));
 
@@ -488,14 +522,6 @@ final class SubjectPage extends LinearLayout {
         t.setOnClickListener(v -> ctx.startActivity(new Intent(ctx, CourseTextActivity.class)
                 .putExtra("subject", id).putExtra("heading", heading)));
         return t;
-    }
-
-    /** The Lessons subject a screen's "Start lesson" button starts, if it has one. */
-    private static String lessonFor(String id) {
-        switch (id) {
-            case "rhs": case "bhi": case "english": case "maths": case "business": return id;
-            default: return null;
-        }
     }
 
     // ------------------------------------------------------------------ small pieces
