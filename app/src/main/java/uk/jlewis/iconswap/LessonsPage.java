@@ -16,8 +16,12 @@ import android.widget.TextView;
  * place with its own colour and picture. Tapping one shows that subject's screen here, in place of the buttons.
  */
 final class LessonsPage extends LinearLayout {
-    /** Opens the My lessons page at a subject, or at its first screen when the id is null. */
-    interface Opener { void lesson(String subjectId); }
+    interface Opener {
+        /** Opens the My lessons page at a subject, or at its first screen when the id is null. */
+        void lesson(String subjectId);
+        /** Starts one of the lessons that Claude gives in a chat (see Lessons.SUBJECTS). */
+        void start(String lessonId);
+    }
 
     private static final int CREAM = Color.rgb(255, 246, 225);
     private static final int SOFT = Color.argb(215, 243, 221, 164);

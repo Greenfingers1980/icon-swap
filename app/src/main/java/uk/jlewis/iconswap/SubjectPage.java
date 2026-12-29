@@ -188,6 +188,16 @@ final class SubjectPage extends LinearLayout {
         if ("rhs".equals(id)) row.addView(small("Spell plant names", v -> { mode = "plants"; draw(); }), weight());
         if (row.getChildCount() > 0) addView(row, lp(12));
 
+        // the lessons that Claude gives in a chat, not on the My lessons page
+        LinearLayout chat = new LinearLayout(ctx);
+        if (spiritual()) {
+            chat.addView(small("Start Bible study", v -> opener.start("bible")), weight());
+            chat.addView(small("Start ministry drill", v -> opener.start("ministry")), weight());
+        } else if ("business".equals(id)) {
+            chat.addView(small("Start conversation role-play", v -> opener.start("roleplay")), weight());
+        }
+        if (chat.getChildCount() > 0) addView(chat, lp(8));
+
         if (CourseText.has(ctx, id)) courseText();
 
         TextView replace = tv("Replace this subject\u2019s card file", 13, Deco.text(ctx), Color.argb(170, 243, 221, 164));

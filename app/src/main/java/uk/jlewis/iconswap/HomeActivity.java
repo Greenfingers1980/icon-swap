@@ -53,9 +53,9 @@ public class HomeActivity extends Activity {
 
     private static final int EDIT = 11;
     private static final int COLS = 4;
-    /** With the ADHD home on: 0 = clock only, 1 = Electric, 2 = six anchors, 3 = Study, 4 = Meetings, 5 = Lessons (all subjects), then the app pages. */
-    private static final int ANCHORS_PAGE = 2, MEETINGS_PAGE = 4, LESSONS_PAGE = 5;
-    private static final int EXTRA_PAGES = 5;   // Electric, anchors, Study, Meetings, Lessons
+    /** With the ADHD home on: 0 = clock only, 1 = Electric, 2 = six anchors, 3 = Meetings, 4 = Lessons (all subjects), then the app pages. */
+    private static final int ANCHORS_PAGE = 2, LESSONS_PAGE = 4;
+    private static final int EXTRA_PAGES = 4;   // Electric, anchors, Meetings, Lessons
     private LessonsPage lessons;    // kept between refreshes, so his place (and a half-typed answer) isn't lost
     private View lessonsView;
 
@@ -331,10 +331,14 @@ public class HomeActivity extends Activity {
                     fs.setVerticalScrollBarEnabled(false);
                     fs.addView(apps);
                     pageViews.add(fs);
-                    pageViews.add(buildLessonsPage());    // screen 2: study lessons
-                    pageViews.add(buildMeetingsPage());   // screen 3: the next meetings
-                    if (lessons == null) {                // screen 4: every subject behind one set of buttons
-                        lessons = new LessonsPage(this, this::openMyLesson);
+                    pageViews.add(buildMeetingsPage());   // the next meetings
+                    if (lessons == null) {                // every subject behind one set of buttons
+                        lessons = new LessonsPage(this, new LessonsPage.Opener() {
+                            @Override public void lesson(String subjectId) { openMyLesson(subjectId); }
+                            @Override public void start(String lessonId) {
+                                for (Lessons.Subject s : Lessons.SUBJECTS) if (s.id.equals(lessonId)) startLesson(s);
+                            }
+                        });
                         lessonsView = pageScroll(lessons);
                     } else {
                         lessons.freshen();
@@ -661,65 +665,6 @@ public class HomeActivity extends Activity {
         sv.addView(col);
         col.setOnLongClickListener(v -> { settings(); return true; });
         return sv;
-    }
-
-    private View buildLessonsPage() {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(18), dp(20), dp(18), dp(24));
-        TextView title = tv("Study", 32, Deco.display(this), Deco.GOLD);
-        title.setGravity(Gravity.CENTER);
-        shadow(title);
-        col.addView(title, new LinearLayout.LayoutParams(-1, -2));
-        TextView sub = tv("Tap a subject to start today's lesson in Claude", 15, Deco.text(this), Deco.GOLD_LIGHT);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, dp(2), 0, dp(14));
-        shadow(sub);
-        col.addView(sub, new LinearLayout.LayoutParams(-1, -2));
-
-        for (Lessons.Subject s : Lessons.SUBJECTS) {
-            if (s.id.equals("bhi")) {   // meeting preparation sits with the spiritual subjects
-                LinearLayout m = card();
-                m.addView(tv("Meeting preparation", 19, Deco.text(this), CREAM));
-                LocalDateTimeHolder nx = nextMeeting();
-                m.addView(tv(nx.label + " in " + Meetings.countdown(nx.at) + "  \u203a", 14, Deco.text(this), Deco.GOLD_LIGHT));
-                m.setOnClickListener(v -> pager.go(MEETINGS_PAGE, true));
-                addCard(col, m);
-            }
-            boolean ready = true;
-            LinearLayout c = card();
-            c.setOrientation(LinearLayout.HORIZONTAL);
-            c.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout words = new LinearLayout(this);
-            words.setOrientation(LinearLayout.VERTICAL);
-            words.addView(tv(s.name, 19, Deco.text(this), CREAM));
-            int behind = Lessons.behind(this, s);
-            String st = ready ? Lessons.status(this, s) : "Tap to set up";
-            words.addView(tv(st, 14, Deco.text(this), behind > 1 ? Color.rgb(240, 180, 90) : Deco.GOLD_LIGHT));
-            c.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView go = tv(ready ? "Start" : "Set up", 16, Deco.text(this), CREAM);
-            go.setGravity(Gravity.CENTER);
-            go.setPadding(dp(18), dp(10), dp(18), dp(10));
-            go.setBackground(Ui.box(this, Color.argb(70, 212, 175, 95), Deco.GOLD, 14));
-            c.addView(go, new LinearLayout.LayoutParams(-2, -2));
-            View.OnClickListener start = v -> startLesson(s);
-            c.setOnClickListener(start);
-            go.setOnClickListener(start);
-            c.setContentDescription(s.name + ". " + st);
-            addCard(col, c);
-        }
-        TextView hint = tv("Start opens Claude with the request typed in: just tap send", 13, Deco.text(this), Color.argb(170, 243, 221, 164));
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, dp(12), 0, 0);
-        shadow(hint);
-        col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
-        return pageScroll(col);
-    }
-
-    private void addCard(LinearLayout col, View c) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(10), 0, 0);
-        col.addView(c, lp);
     }
 
     private void openLink(String url) {

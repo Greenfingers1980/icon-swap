@@ -56,11 +56,11 @@ Find a file) to see just the apps that do it. Or type: "pay the bill", "music", 
 without finishing, a gold line at the top says what you were going to do: tap it to go straight back,
 or **Done** to clear it. It fades by itself after 45 minutes.
 
-### Study and Meetings screens (5.2)
+### Meetings screen, and starting lessons in Claude (5.2)
 
-With the ADHD home on, home is just the clock and date (5.4). Swipe once for **Electric** (7.5), twice for your six anchors and the **I want to…** bar, three times for **Study**, four times for **Meetings**, five times for **Lessons** (7.6); your app pages follow after. Home always brings you back to the clock.
+With the ADHD home on, home is just the clock and date (5.4). Swipe once for **Electric** (7.5), twice for your six anchors and the **I want to…** bar, three times for **Meetings**, four times for **Lessons** (7.6); your app pages follow after. Home always brings you back to the clock.
 
-**Study** has a button for each subject: Personal Bible study, Ministry drill, Meeting preparation, BHI,
+The Study screen was taken out in 7.7 (see the end). It had a button for each subject: Personal Bible study, Ministry drill, Meeting preparation, BHI,
 RHS Level 2, Maths, English, Conversation role-play and Business lesson. Each button starts that subject's
 own Claude lesson task when you choose, and opens it in Claude. The lesson opens with "Where you are":
 how far behind or ahead you are and a kind plan to catch up. The button shows when you last did it and your pace.
@@ -265,5 +265,9 @@ The eight subject screens are now one **Lessons** screen after Meetings, with a 
 
 - **My lessons** (gold button) and **Open my lesson** (on RHS, BHI, English, Maths, Business and Technical drawing) open the My lessons page, where Claude teaches, sets questions with answer boxes and marks them. It opens over the home screen in the browser's slim panel (a custom tab), signed in to Claude there, with no API key; the app never sees the password.
 - If the panel doesn't suit a device, home settings can switch it to the Claude app.
-- Opening a subject's lesson counts towards its pace and starts Focus mode, as Start on the Study screen does, using the same calendar entry (at most one a day from this button).
+- Opening a subject's lesson counts towards its pace and starts Focus mode, as Start does, using the same calendar entry (at most one a day from this button).
 - Results marked on the My lessons page are kept there and are separate from the card scores in the app.
+
+## Study screen taken out (7.7)
+
+Lessons now covers it. The three lessons that only the Study screen could start have moved: **Start Bible study** and **Start ministry drill** are on Spiritual, and **Start conversation role-play** is on Business. They open Claude with the request typed in, as before. The "ahead or behind" line for each subject is no longer shown, but lesson starts are still recorded in the calendar.
