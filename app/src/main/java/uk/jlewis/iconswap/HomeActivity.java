@@ -714,7 +714,10 @@ public class HomeActivity extends Activity {
 
     private void syncInBackground() {
         if (!StudySync.allowed(this)) return;
-        new Thread(() -> { if (StudySync.refresh(this)) runOnUiThread(this::refresh); }).start();
+        new Thread(() -> {
+            boolean assignments = Assignments.refresh(this);
+            if (StudySync.refresh(this) | assignments) runOnUiThread(this::refresh);
+        }).start();
     }
 
     /** Asks for calendar access, then which Google account, once. explicit = from the settings menu. */
@@ -810,6 +813,8 @@ public class HomeActivity extends Activity {
         shadow(title);
         title.setOnLongClickListener(v -> { meetingTimes(); return true; });
         col.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        View headline = assignmentHeadline();
+        if (headline != null) col.addView(headline, lp(0));
         LocalDateTimeHolder first = nextMeeting();
         String otherKind = first.kind.equals(Meetings.MIDWEEK) ? Meetings.WEEKEND : Meetings.MIDWEEK;
         LocalDateTimeHolder second = new LocalDateTimeHolder(otherKind,
@@ -822,6 +827,60 @@ public class HomeActivity extends Activity {
         hint.setPadding(0, dp(14), 0, 0);
         shadow(hint);
         col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** The next assignment in large letters above the meetings, then the ones after it. Null while the calendar is being read. */
+    private View assignmentHeadline() {
+        boolean allowed = StudySync.allowed(this);
+        if (allowed && !Assignments.loaded()) return null;
+        List<Assignments.Item> list = allowed ? Assignments.upcoming() : new java.util.ArrayList<>();
+        LinearLayout c = card();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(14), 0, 0);
+        if (list.isEmpty()) {
+            c.addView(tv("YOUR ASSIGNMENTS", 13, Deco.text(this), Deco.GOLD_LIGHT));
+            c.addView(tv(allowed ? "None in your calendar yet. In NW Publisher, open an assignment, tap Add to Calendar and save it to \u201c"
+                            + Assignments.CALENDAR + "\u201d."
+                    : "Allow calendar access to see your assignments here.", 15, Deco.text(this), CREAM));
+            if (!allowed) row.addView(chip("Allow", v -> setUpSync(true)), new LinearLayout.LayoutParams(0, -2, 1f));
+        } else {
+            Assignments.Item a = list.get(0);
+            int amber = Color.rgb(240, 170, 80);
+            boolean near = a.daysLeft() <= 7;
+            c.setBackground(Ui.box(this, Color.argb(215, 30, 18, 10), near ? amber : Deco.GOLD, 18));
+            c.addView(tv("YOUR NEXT ASSIGNMENT", 13, Deco.text(this), Deco.GOLD_LIGHT));
+            TextView what = tv(a.title, 28, Deco.display(this), Deco.GOLD);
+            what.setPadding(0, dp(6), 0, dp(4));
+            c.addView(what);
+            c.addView(tv(a.when(), 17, Deco.text(this), CREAM));
+            c.addView(tv(a.soon(), 17, Deco.text(this), near ? amber : Deco.GOLD_LIGHT));
+            if (!a.note.isEmpty()) {
+                TextView n = tv(a.note, 15, Deco.text(this), CREAM);
+                n.setPadding(0, dp(6), 0, 0);
+                c.addView(n);
+            }
+            for (int i = 1; i < list.size() && i <= 3; i++) {
+                Assignments.Item b = list.get(i);
+                if (i == 1) {
+                    TextView then = tv("AFTER THAT", 12, Deco.text(this), Deco.GOLD_LIGHT);
+                    then.setPadding(0, dp(12), 0, 0);
+                    c.addView(then);
+                }
+                c.addView(tv(b.title + " \u00b7 " + b.when(), 15, Deco.text(this), CREAM));
+            }
+            row.addView(chip("Open in calendar", v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(
+                            android.provider.CalendarContract.Events.CONTENT_URI, a.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception e) { Toast.makeText(this, "No calendar app could open it.", Toast.LENGTH_SHORT).show(); }
+            }), new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        row.addView(chip("NW Publisher", v -> {
+            if (!HomeStore.launch(this, Assignments.NW_PUBLISHER)) Toast.makeText(this, "NW Publisher isn't installed.", Toast.LENGTH_SHORT).show();
+        }), new LinearLayout.LayoutParams(0, -2, 1f));
+        c.addView(row);
+        return c;
     }
 
     private LinearLayout.LayoutParams lp(int top) {

@@ -271,3 +271,11 @@ The eight subject screens are now one **Lessons** screen after Meetings, with a 
 ## Study screen taken out (7.7)
 
 Lessons now covers it. The three lessons that only the Study screen could start have moved: **Start Bible study** and **Start ministry drill** are on Spiritual, and **Start conversation role-play** is on Business. They open Claude with the request typed in, as before. The "ahead or behind" line for each subject is no longer shown, but lesson starts are still recorded in the calendar.
+
+## Next assignment on the Meetings screen (7.8)
+
+The next meeting assignment is now the headline at the top of the Meetings screen, with its date, how many days are left and up to three more after it. It turns amber in the last week.
+
+- Android doesn't let one app look inside another, so assignments come through the calendar: in NW Publisher, open an assignment, tap **Add to Calendar** and save it to the calendar called **Kingdom**.
+- Counted: one-off events in the Kingdom calendar, and any event with `[jlewis:assignment]` in its description. Repeating events, assemblies and conventions are left out.
+- The calendar is read each time the home screen comes back into view, on the phone and the tablet.
